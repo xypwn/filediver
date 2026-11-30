@@ -93,6 +93,7 @@ import (
 	"github.com/AllenDang/cimgui-go/backend"
 	"github.com/AllenDang/cimgui-go/backend/glfwbackend"
 	"github.com/AllenDang/cimgui-go/imgui"
+	"github.com/AllenDang/cimgui-go/implot"
 	"github.com/go-gl/gl/v4.3-core/gl"
 )
 
@@ -188,6 +189,7 @@ func Main(title string, options Options) error {
 
 	currentBackend.SetAfterCreateContextHook(func() {
 		state.glfwWindow = C.glfwGetCurrentContext()
+		implot.CreateContext()
 	})
 
 	if options.GLDebugContext {
@@ -200,6 +202,7 @@ func Main(title string, options Options) error {
 		currentBackend.SetWindowSizeLimits(int(options.WindowMinSize.X), int(options.WindowMinSize.Y), -1, -1)
 	}
 	defer func() {
+		implot.DestroyContext()
 		C.ImGui_ImplOpenGL3_Shutdown()
 		C.ImGui_ImplGlfw_Shutdown()
 		imgui.DestroyContext()
