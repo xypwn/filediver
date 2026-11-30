@@ -129,7 +129,7 @@ func AddAnimation(ctx *extractor.Context, doc *gltf.Document, boneInfo *bones.In
 		boneScales[i].Keyframes = make([]VectorKeyframe, 0)
 		boneScales[i].Keyframes = append(boneScales[i].Keyframes, VectorKeyframe{
 			Time:   0.0,
-			Vector: initialTransform.Scale(),
+			Vector: initialTransform.Scale(false),
 		})
 
 		additive[i] = initialTransform.IsAdditive()
