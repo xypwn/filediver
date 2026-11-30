@@ -102,7 +102,7 @@ func (ml *MaterialManager) updateLutMaterial(material *LutMaterial, mat *materia
 		}
 	}
 
-	ml.handleGlobalBlocks(material.BaseMaterial)
+	ml.HandleGlobalBlocks(material.BaseMaterial)
 }
 
 var _ Material = &LutMaterial{}

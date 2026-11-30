@@ -123,5 +123,5 @@ func (ml *MaterialManager) updateFallbackMaterial(material *FallbackMaterial, ma
 	}
 	gl.ProgramUniform1i(material.program, material.uniforms.locations["hasVisibilityMasks"], 0)
 
-	ml.handleGlobalBlocks(material.BaseMaterial)
+	ml.HandleGlobalBlocks(material.BaseMaterial)
 }

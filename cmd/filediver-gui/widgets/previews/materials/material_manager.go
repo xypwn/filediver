@@ -147,7 +147,7 @@ func (ml *MaterialManager) DrawGlobalBlocks(flags imgui.TreeNodeFlags, color *im
 	imgui.TreePop()
 }
 
-func (ml *MaterialManager) handleGlobalBlocks(material *BaseMaterial) {
+func (ml *MaterialManager) HandleGlobalBlocks(material *BaseMaterial) {
 	for idx, block := range material.uniformBlocks {
 		if slices.Contains(globalBlockNames, block.name) {
 			existing, ok := ml.globalBlocks[block.name]
@@ -161,10 +161,10 @@ func (ml *MaterialManager) handleGlobalBlocks(material *BaseMaterial) {
 					existing.Set("light_color", []float32{1.25, 1.25, 1.25})
 					existing.SetDefault("light_color", []float32{1.25, 1.25, 1.25})
 				case "BoneMatricesBlock":
-					matrices := make([]float32, 0)
+					matrices := make([]mgl32.Mat4, 0)
 					matrix := mgl32.Ident4()
 					for range 256 {
-						matrices = append(matrices, matrix[:]...)
+						matrices = append(matrices, matrix)
 					}
 					existing.Set("animate", []uint32{0})
 					existing.SetDefault("animate", []uint32{0})
@@ -177,6 +177,14 @@ func (ml *MaterialManager) handleGlobalBlocks(material *BaseMaterial) {
 			material.uniformBlocks[idx] = existing
 		}
 	}
+}
+
+func (ml *MaterialManager) GetGlobalBlock(name string) (*UniformBlock, error) {
+	block, ok := ml.globalBlocks[name]
+	if !ok {
+		return nil, fmt.Errorf("block %v not found", name)
+	}
+	return block, nil
 }
 
 func (ml *MaterialManager) ReleaseIBLLookup() {

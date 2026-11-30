@@ -86,5 +86,5 @@ func (ml *MaterialManager) updateBugsMaterial(material *BugsMaterial, mat *mater
 		block.Set("fd_transparent", &isTransparent)
 		block.SetDefault("fd_transparent", &isTransparent)
 	}
-	ml.handleGlobalBlocks(material.BaseMaterial)
+	ml.HandleGlobalBlocks(material.BaseMaterial)
 }

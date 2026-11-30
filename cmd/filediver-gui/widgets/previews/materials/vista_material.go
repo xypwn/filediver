@@ -79,7 +79,7 @@ func (ml *MaterialManager) updateVistaMaterial(material *VistaMaterial, mat *mat
 	ml.addAssetGradingLut(material.BaseMaterial)
 	vistaType := VistaType(slices.Index(vistaMaterials, mat.BaseMaterial))
 	ml.setupMaterialCommon(vistaTextureNames, material, mat)
-	ml.handleGlobalBlocks(material.BaseMaterial)
+	ml.HandleGlobalBlocks(material.BaseMaterial)
 	for _, block := range material.uniformBlocks {
 		if block.name != "VistaBlock" {
 			continue

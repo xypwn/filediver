@@ -153,7 +153,7 @@ func (ml *MaterialManager) updateRockMaterial(material *RockMaterial, mat *mater
 		}
 	}
 	ml.setupMaterialCommon(rockTextureNames, material, mat)
-	ml.handleGlobalBlocks(material.BaseMaterial)
+	ml.HandleGlobalBlocks(material.BaseMaterial)
 	for _, block := range material.uniformBlocks {
 		if block.name != "RockBlock" {
 			continue
