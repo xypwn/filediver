@@ -6,17 +6,36 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/xypwn/filediver/app"
+	"github.com/xypwn/filediver/cmd/filediver-gui/fonts"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imutils"
 	"github.com/xypwn/filediver/stingray"
 )
 
-func FileMetadata(meta app.FileMetadata) {
+func FileMetadata(meta app.FileMetadata, lookupHash func(stingray.Hash) string, lookupThinHash func(stingray.ThinHash) string) {
 	drawValue := func(val reflect.Value) {
 		drawHash := func(h stingray.Hash) {
-			imutils.CopyableTextf("%v", h)
+			hash := h.String()
+			lookup := lookupHash(h)
+			tooltip := fonts.I.ContentCopy + " Left click to copy hash to clipboard, right click to copy file path"
+			if hash == lookup {
+				tooltip = fonts.I.ContentCopy + " Left click to copy hash to clipboard"
+			}
+			imutils.CopyableTextfV(imutils.CopyableTextOptions{
+				ClipboardText:  hash,
+				TooltipHovered: tooltip,
+			}, "%v", lookup)
 		}
 		drawThinHash := func(h stingray.ThinHash) {
-			imutils.CopyableTextf("%v", h)
+			hash := h.String()
+			lookup := lookupThinHash(h)
+			tooltip := fonts.I.ContentCopy + " Left click to copy hash to clipboard, right click to copy unhashed string"
+			if hash == lookup {
+				tooltip = fonts.I.ContentCopy + " Left click to copy hash to clipboard"
+			}
+			imutils.CopyableTextfV(imutils.CopyableTextOptions{
+				ClipboardText:  hash,
+				TooltipHovered: tooltip,
+			}, "%v", lookup)
 		}
 		switch val := val.Interface().(type) {
 		case []stingray.Hash:

@@ -23,6 +23,9 @@ type FileMetadata struct {
 	Archives      []stingray.Hash     `help:"Archives the file is contained in"`
 	MaterialSlots []stingray.ThinHash `help:"Material slots in this model"`
 	MeshMaterials []stingray.Hash     `help:"Materials assigned to meshes in this model"`
+	Bones         stingray.Hash       `help:"Bone map assigned to this unit"`
+	StateMachine  stingray.Hash       `help:"State machine assigned to this unit"`
+	GeometryGroup stingray.Hash       `help:"Geometry group containing the mesh data for this unit"`
 	Width         int                 `help:"Texture width"`
 	Height        int                 `help:"Texture height"`
 	Format        string              `help:"Texture format" example:"\"BC1UNorm\""`

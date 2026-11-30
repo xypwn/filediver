@@ -1360,7 +1360,7 @@ func (a *guiApp) drawPreviewWindow(state *imgui_wrapper.State) {
 func (a *guiApp) drawMetadataWindow() {
 	if imgui.Begin(fnt.I.Tag + " Metadata") {
 		if a.gameData != nil && a.preview != nil && a.preview.ActiveID() != (stingray.FileID{}) {
-			widgets.FileMetadata(a.gameData.Metadata[a.preview.ActiveID()])
+			widgets.FileMetadata(a.gameData.Metadata[a.preview.ActiveID()], a.gameData.LookupHash, a.gameData.LookupThinHash)
 		} else {
 			imgui.PushTextWrapPos()
 			imgui.TextUnformatted("No file selected")

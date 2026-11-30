@@ -31,17 +31,23 @@ func TextError(err error) {
 
 type CopyableTextOptions struct {
 	// Tooltip shown when hovering normally.
-	// Default: fonts.I("Content_copy") + " Click to copy to clipboard"
+	// Default: fonts.I.ContentCopy + " Click to copy to clipboard"
 	TooltipHovered string
 	// Tooltip shown for 1s after copying to clipboard.
-	// Default: fonts.I("Check") + " Copied"
+	// Default: fonts.I.Check + " Copied"
 	TooltipCopied string
 	// Mouse button to copy to clipboard.
 	// Default: left mouse button
 	Btn imgui.MouseButton
+	// Alt mouse button to copy to clipboard.
+	// Default: right mouse button
+	BtnAlt imgui.MouseButton
 	// Text to be copied into clipboard.
 	// Default: Formatted text passed in.
 	ClipboardText string
+	// Alt text to be copied into clipboard.
+	// Default: Formatted text passed in.
+	ClipboardTextAlt string
 	// Text color. Zero-value (default)
 	// indicates default text color.
 	Color imgui.Vec4
@@ -65,8 +71,13 @@ func CopyableTextfV(opts CopyableTextOptions, format string, args ...any) {
 		imgui.PopStyleColor()
 	}
 
+	if opts.Btn == imgui.MouseButtonLeft && opts.BtnAlt == imgui.MouseButtonLeft && opts.ClipboardText != opts.ClipboardTextAlt {
+		opts.BtnAlt = imgui.MouseButtonRight
+	}
+
 	clicked := imgui.IsItemClickedV(opts.Btn)
-	copied := StickyActivateID(imgui.IDStr(format), clicked, 1)
+	clickedAlt := imgui.IsItemClickedV(opts.BtnAlt)
+	copied := StickyActivateID(imgui.IDStr(format), clicked || clickedAlt, 1)
 	if imgui.BeginItemTooltip() {
 		if copied {
 			s := opts.TooltipCopied
@@ -86,6 +97,15 @@ func CopyableTextfV(opts CopyableTextOptions, format string, args ...any) {
 
 	if clicked {
 		s := opts.ClipboardText
+		if s == "" {
+			if i := strings.Index(format, "##"); i != -1 {
+				format = format[:i]
+			}
+			s = fmt.Sprintf(format, args...)
+		}
+		imgui.SetClipboardText(s)
+	} else if clickedAlt {
+		s := opts.ClipboardTextAlt
 		if s == "" {
 			if i := strings.Index(format, "##"); i != -1 {
 				format = format[:i]

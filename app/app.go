@@ -183,13 +183,16 @@ func getFileMetadata(dataDir *stingray.DataDir) map[stingray.FileID]FileMetadata
 			if err != nil {
 				continue
 			}
+			meta.Bones = unitInfo.BonesHash
+			meta.StateMachine = unitInfo.StateMachine
+			meta.GeometryGroup = unitInfo.GeometryGroup
 			meta.MeshMaterials = make([]stingray.Hash, 0)
 			meta.MaterialSlots = make([]stingray.ThinHash, 0)
 			for key, value := range unitInfo.Materials {
 				meta.MaterialSlots = append(meta.MaterialSlots, key)
 				meta.MeshMaterials = append(meta.MeshMaterials, value)
 			}
-			meta.addAvailableFields("MeshMaterials", "MaterialSlots")
+			meta.addAvailableFields("MeshMaterials", "MaterialSlots", "Bones", "StateMachine", "GeometryGroup")
 		}
 		metadata[fileID] = meta
 	}
