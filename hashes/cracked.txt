@@ -46733,7 +46733,6 @@ packages/generated/armor_kits/standard_cape_06
 packages/generated/armor_kits/standard_cape_07
 packages/generated/armor_kits/super_warbond_spec_ops_1
 packages/generated/armor_kits/tutorial_cape_01
-packages/generated/armor_kits/yd8stx402
 packages/generated/deltas/45degree_verticalgrip
 packages/generated/deltas/advanced_angledforegrip
 packages/generated/deltas/advanced_verticalgrip
