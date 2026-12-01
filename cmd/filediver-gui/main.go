@@ -733,6 +733,7 @@ func (a *guiApp) drawBrowserWindow() {
 								stingray.Sum("material"),
 								stingray.Sum("package"),
 								stingray.Sum("state_machine"),
+								stingray.Sum("animation"),
 								stingray.Sum("wwise_bank"),
 								stingray.Sum("wwise_stream"),
 								stingray.Sum("unit"),

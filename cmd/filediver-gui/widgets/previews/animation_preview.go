@@ -1,9 +1,8 @@
-package unit
+package previews
 
 import (
 	"encoding/binary"
 	"fmt"
-	"maps"
 	"math"
 	"slices"
 	"time"
@@ -270,95 +269,50 @@ var speedOptions = []float32{
 	3.0,
 }
 
-type UnitPreviewAnimation struct {
-	boneCount    uint32
-	skeleton     map[stingray.Hash][]Bone
-	duration     float32
-	sampleTime   float32
-	names        map[uint32]stingray.ThinHash
-	translations map[uint32]translationChannel
-	rotations    map[uint32]rotationChannel
-	scales       map[uint32]scaleChannel
-	additive     bool
+type AnimationDisplayMode uint8
 
+const (
+	AnimationController AnimationDisplayMode = iota
+	AnimationPreviewOnly
+)
+
+type AnimationPreview struct {
+	boneCount     uint32
+	frameCount    uint32
+	duration      float32
+	sampleTime    float32
+	names         map[uint32]stingray.ThinHash
+	translations  map[uint32]translationChannel
+	rotations     map[uint32]rotationChannel
+	scales        map[uint32]scaleChannel
+	additive      bool
+	animationName stingray.Hash
+
+	skeleton     map[stingray.Hash][]Bone
 	boneMatrices []mgl32.Mat4
 
+	lookupHash     func(stingray.Hash) string
 	lookupThinHash func(stingray.ThinHash) string
+	displayMode    AnimationDisplayMode
 
 	// Plot options
 	play         bool
 	reloaded     bool
 	rootMotion   bool
+	restPose     bool
 	speed        float32
 	showAll      bool
 	showAllDirty bool
 	showTooltip  bool
 }
 
-func NewAnimation(lookupThinHash func(stingray.ThinHash) string) *UnitPreviewAnimation {
-	boneMatrices := make([]mgl32.Mat4, 0, 256)
-	for range 256 {
-		boneMatrices = append(boneMatrices, mgl32.Ident4())
-	}
-	return &UnitPreviewAnimation{
-		lookupThinHash: lookupThinHash,
-		sampleTime:     0.0,
-		showAll:        true,
-		boneMatrices:   boneMatrices,
-		speed:          1.0,
+func (a *AnimationPreview) resetMatrices() {
+	for i := range a.boneMatrices {
+		a.boneMatrices[i] = mgl32.Ident4()
 	}
 }
 
-func (a *UnitPreviewAnimation) BoneCount() uint32 {
-	return a.boneCount
-}
-
-func (a *UnitPreviewAnimation) Duration() float32 {
-	return a.duration
-}
-
-func (a *UnitPreviewAnimation) Loaded() bool {
-	return a.translations != nil
-}
-
-func (a *UnitPreviewAnimation) Clear() {
-	a.boneCount = 0
-	a.skeleton = nil
-	a.duration = 0
-	a.sampleTime = 0.0
-	a.names = nil
-	a.translations = nil
-	a.rotations = nil
-	a.scales = nil
-	a.additive = false
-	a.play = false
-	a.resetMatrices()
-}
-
-func (a *UnitPreviewAnimation) LoadSkeleton(hash stingray.Hash, info *unit.Info, boneMap map[stingray.ThinHash]uint8) {
-	if a.skeleton == nil {
-		a.skeleton = make(map[stingray.Hash][]Bone)
-	}
-	remapped := make([]Bone, len(info.Bones))
-	a.names = make(map[uint32]stingray.ThinHash)
-	for i := range remapped {
-		remapped[i].Bone.Index = info.Bones[i].Index
-		remapped[i].Bone.Matrix = info.Bones[i].Matrix
-		remapped[i].Bone.Transform = info.Bones[i].Transform
-		remapped[i].Bone.NameHash = info.Bones[i].NameHash
-		remapped[i].Bone.Children = slices.Clone(info.Bones[i].Children)
-		if idx, contains := boneMap[info.Bones[i].NameHash]; contains {
-			remapped[i].TargetIndex = int(idx)
-			a.names[uint32(remapped[i].TargetIndex)] = remapped[i].NameHash
-		} else {
-			remapped[i].TargetIndex = -1
-		}
-		fmt.Printf("%v (%v):\ntarget %v\n%v\n %v\n\n", a.lookupThinHash(remapped[i].Bone.NameHash), i, remapped[i].TargetIndex, remapped[i].Matrix, remapped[i].Children)
-	}
-	a.skeleton[hash] = remapped
-}
-
-func (a *UnitPreviewAnimation) updateBone(hash stingray.Hash, skeletonIdx, bone int32) {
+func (a *AnimationPreview) updateBone(hash stingray.Hash, skeletonIdx, bone int32) {
 	if bone == -1 {
 		skeleton := a.skeleton[hash]
 		skeleton[skeletonIdx].LocalTransform = mgl32.Ident4()
@@ -392,14 +346,95 @@ func (a *UnitPreviewAnimation) updateBone(hash stingray.Hash, skeletonIdx, bone 
 	a.skeleton[hash] = skeleton
 }
 
-func (a *UnitPreviewAnimation) Update() {
+func (a *AnimationPreview) getBoneName(idx uint32) string {
+	if a.names == nil {
+		return fmt.Sprintf("%v", idx)
+	}
+	var nameHash stingray.ThinHash
+	var contains bool
+	if nameHash, contains = a.names[idx]; !contains {
+		return fmt.Sprintf("%v", idx)
+	}
+	return a.lookupThinHash(nameHash)
+}
+
+func NewAnimationPreview(lookupHash func(stingray.Hash) string, lookupThinHash func(stingray.ThinHash) string, mode AnimationDisplayMode) *AnimationPreview {
+	boneMatrices := make([]mgl32.Mat4, 0, 256)
+	for range 256 {
+		boneMatrices = append(boneMatrices, mgl32.Ident4())
+	}
+	return &AnimationPreview{
+		lookupHash:     lookupHash,
+		lookupThinHash: lookupThinHash,
+		sampleTime:     0.0,
+		showAll:        true,
+		boneMatrices:   boneMatrices,
+		speed:          1.0,
+		displayMode:    mode,
+	}
+}
+
+func (a *AnimationPreview) BoneCount() uint32 {
+	return a.boneCount
+}
+
+func (a *AnimationPreview) Duration() float32 {
+	return a.duration
+}
+
+func (a *AnimationPreview) Loaded() bool {
+	return a.translations != nil
+}
+
+func (a *AnimationPreview) UseRestPose() bool {
+	return a.restPose
+}
+
+func (a *AnimationPreview) Clear() {
+	a.boneCount = 0
+	a.skeleton = nil
+	a.duration = 0
+	a.sampleTime = 0.0
+	a.names = nil
+	a.translations = nil
+	a.rotations = nil
+	a.scales = nil
+	a.additive = false
+	a.play = false
+	a.resetMatrices()
+}
+
+func (a *AnimationPreview) LoadSkeleton(hash stingray.Hash, info *unit.Info, boneMap map[stingray.ThinHash]uint8) {
+	if a.skeleton == nil {
+		a.skeleton = make(map[stingray.Hash][]Bone)
+	}
+	remapped := make([]Bone, len(info.Bones))
+	a.names = make(map[uint32]stingray.ThinHash)
+	for i := range remapped {
+		remapped[i].Bone.Index = info.Bones[i].Index
+		remapped[i].Bone.Matrix = info.Bones[i].Matrix
+		remapped[i].Bone.Transform = info.Bones[i].Transform
+		remapped[i].Bone.NameHash = info.Bones[i].NameHash
+		remapped[i].Bone.Children = slices.Clone(info.Bones[i].Children)
+		if idx, contains := boneMap[info.Bones[i].NameHash]; contains {
+			remapped[i].TargetIndex = int(idx)
+			a.names[uint32(remapped[i].TargetIndex)] = remapped[i].NameHash
+		} else {
+			remapped[i].TargetIndex = -1
+		}
+		fmt.Printf("%v (%v):\ntarget %v\n%v\n %v\n\n", a.lookupThinHash(remapped[i].Bone.NameHash), i, remapped[i].TargetIndex, remapped[i].Matrix, remapped[i].Children)
+	}
+	a.skeleton[hash] = remapped
+}
+
+func (a *AnimationPreview) Update() {
 	if a.play {
 		a.sampleTime += imgui.CurrentIO().DeltaTime() * a.speed
 		a.sampleTime = float32(math.Mod(float64(a.sampleTime), float64(max(a.duration, 0.001))))
 	}
 }
 
-func (a *UnitPreviewAnimation) Sample(hash stingray.Hash, offset mgl32.Mat4) []mgl32.Mat4 {
+func (a *AnimationPreview) Sample(hash stingray.Hash, offset mgl32.Mat4) []mgl32.Mat4 {
 	if !a.Loaded() {
 		toReturn := make([]mgl32.Mat4, 0, 256)
 		for range 256 {
@@ -431,17 +466,13 @@ func (a *UnitPreviewAnimation) Sample(hash stingray.Hash, offset mgl32.Mat4) []m
 	return a.boneMatrices
 }
 
-func (a *UnitPreviewAnimation) resetMatrices() {
-	for i := range a.boneMatrices {
-		a.boneMatrices[i] = mgl32.Ident4()
-	}
-}
-
-func (a *UnitPreviewAnimation) Load(info *animation.Animation) {
+func (a *AnimationPreview) Load(info *animation.Animation, name stingray.FileID) {
+	a.animationName = name.Name
 	a.translations = make(map[uint32]translationChannel)
 	a.rotations = make(map[uint32]rotationChannel)
 	a.scales = make(map[uint32]scaleChannel)
 	a.boneCount = info.Header.BoneCount
+	a.frameCount = uint32(len(info.Entries))
 	a.boneMatrices = make([]mgl32.Mat4, a.boneCount)
 	a.resetMatrices()
 	a.duration = info.Header.AnimationLength
@@ -507,7 +538,7 @@ func (a *UnitPreviewAnimation) Load(info *animation.Animation) {
 
 const frameStep float32 = 0.033
 
-func (a *UnitPreviewAnimation) Draw(useRestPose *bool) {
+func (a *AnimationPreview) drawControls() {
 	imgui.PushFont(imgui.CurrentFont(), imgui.CurrentStyle().FontSizeBase()*2.0)
 	playLabel := fnt.I.PlayArrow
 	if a.play {
@@ -526,6 +557,13 @@ func (a *UnitPreviewAnimation) Draw(useRestPose *bool) {
 		a.play = false
 		a.sampleTime = min(a.duration, max(0.0, a.sampleTime-frameStep*a.speed))
 	}
+	if imgui.IsItemHovered() {
+		imgui.PushFont(imgui.CurrentFont(), imgui.CurrentStyle().FontSizeBase()*0.5)
+		imgui.BeginTooltip()
+		imutils.Textf("Rewind the animation by %.3fs", frameStep*a.speed)
+		imgui.EndTooltip()
+		imgui.PopFont()
+	}
 	imgui.SameLine()
 	if imgui.Button(fnt.I.Stop) {
 		a.play = false
@@ -540,6 +578,13 @@ func (a *UnitPreviewAnimation) Draw(useRestPose *bool) {
 	if imgui.Button(fnt.I.ArrowForwardIos) {
 		a.play = false
 		a.sampleTime = min(a.duration, max(0.0, a.sampleTime+frameStep*a.speed))
+	}
+	if imgui.IsItemHovered() {
+		imgui.PushFont(imgui.CurrentFont(), imgui.CurrentStyle().FontSizeBase()*0.5)
+		imgui.BeginTooltip()
+		imutils.Textf("Advance the animation by %.3fs", frameStep*a.speed)
+		imgui.EndTooltip()
+		imgui.PopFont()
 	}
 	buttonHeight := imgui.CalcTextSize("").Y + 2*imgui.CurrentStyle().FramePadding().Y
 	imgui.PopFont()
@@ -566,27 +611,56 @@ func (a *UnitPreviewAnimation) Draw(useRestPose *bool) {
 	cursorPos.Y += buttonHeight / 4
 	imgui.SetCursorScreenPos(cursorPos)
 	imutils.Textf("%v / %v", time.UnixMilli(int64(a.sampleTime*1000)).In(time.UTC).Format(timeFormat), time.UnixMilli(int64(a.duration*1000)).In(time.UTC).Format(timeFormat))
+}
+
+func (a *AnimationPreview) Draw(name string) {
+	imgui.PushIDStr(name)
+	defer imgui.PopID()
+
+	switch a.displayMode {
+	case AnimationController:
+		a.drawControls()
+	case AnimationPreviewOnly:
+		imgui.SeparatorText(fmt.Sprintf("%v.animation", a.lookupHash(a.animationName)))
+		imutils.Textf("Duration: %.2f seconds", a.duration)
+		imutils.Textf("Number of bones: %v", a.boneCount)
+		imutils.Textf("Number of keyframes: %v", a.frameCount)
+		imutils.Textcf(imgui.NewVec4(1.0, 1.0, 1.0, 0.5), "To preview an animation on a model, load a unit file and click the \"Show Animation Selector\" button, then select an animation from the list.")
+	}
 
 	if a.reloaded {
 		a.reloaded = false
 		implot.SetNextAxesToFit()
 	}
-	if implot.BeginPlot("##Keyframes") {
+	if implot.BeginPlotV("##Keyframes", imgui.NewVec2(-1.0, 0.0), implot.FlagsNoBoxSelect) {
 		implot.SetupAxesLimits(0.0, float64(a.duration), -10.0, 10.0)
 		implot.SetupLegendV(implot.LocationWest, implot.LegendFlagsOutside)
-		drawList := implot.GetPlotDrawList()
-		// Draw current time on plot
-		cursorL := implot.PlotToPixelsdouble(float64(a.sampleTime), 0.0).X
-		cursorR := implot.PlotToPixelsdouble(float64(a.sampleTime), 0.0).X + 2.0
-		cursorT := implot.GetPlotPos().Y
-		cursorB := implot.GetPlotSize().Y + cursorT
-		drawList.AddRectFilled(
-			imgui.NewVec2(cursorL, cursorT),
-			imgui.NewVec2(cursorR, cursorB),
-			imgui.ColorConvertFloat4ToU32(
-				imgui.NewVec4(1.0, 0.5, 0.5, 0.25),
-			),
-		)
+		implot.SetupAxisV(implot.AxisX1, "", implot.AxisFlagsLockMin)
+
+		xRange := implot.GetCurrentPlot().XAxis(0).Range()
+		if xRange.Min() != 0.0 {
+			xRange.SetMin(0.0)
+			implot.GetCurrentPlot().XAxis(0).SetRange(xRange)
+		}
+
+		inputMap := implot.GetInputMap()
+		inputMap.SetPan(imgui.MouseButtonMiddle)
+
+		if a.displayMode == AnimationController {
+			drawList := implot.GetPlotDrawList()
+			// Draw current time on plot
+			cursorL := implot.PlotToPixelsdouble(float64(a.sampleTime), 0.0).X
+			cursorR := implot.PlotToPixelsdouble(float64(a.sampleTime), 0.0).X + 2.0
+			cursorT := implot.GetPlotPos().Y
+			cursorB := implot.GetPlotSize().Y + cursorT
+			drawList.AddRectFilled(
+				imgui.NewVec2(cursorL, cursorT),
+				imgui.NewVec2(cursorR, cursorB),
+				imgui.ColorConvertFloat4ToU32(
+					imgui.NewVec4(1.0, 0.5, 0.5, 0.25),
+				),
+			)
+		}
 		specX := implot.NewSpec()
 		specX.SetLineColor(imgui.NewVec4(1.0, 0.0, 0.0, 0.5))
 		specX.SetStride(int32(binary.Size(implot.PlotPoint{})))
@@ -600,14 +674,14 @@ func (a *UnitPreviewAnimation) Draw(useRestPose *bool) {
 		specW.SetLineColor(imgui.NewVec4(1.0, 1.0, 1.0, 0.5))
 		specW.SetStride(int32(binary.Size(implot.PlotPoint{})))
 		var x, y, z, w uint32 = 0, 1, 2, 3
-		for _, targetIdx := range slices.Sorted(maps.Keys(a.names)) {
+		for targetIdx := range a.boneCount {
 			if !a.Loaded() {
 				break
 			}
 			translation := a.translations[targetIdx]
 			rotation := a.rotations[targetIdx]
 			scale := a.scales[targetIdx]
-			boneName := a.lookupThinHash(a.names[targetIdx])
+			boneName := a.getBoneName(targetIdx)
 
 			var plotPointsTranslationX []implot.PlotPoint
 			var plotPointsTranslationY []implot.PlotPoint
@@ -670,6 +744,10 @@ func (a *UnitPreviewAnimation) Draw(useRestPose *bool) {
 			}
 			plot.SetItems(items)
 		}
+		if a.displayMode == AnimationController && imgui.IsMouseDown(imgui.MouseButtonLeft) && implot.IsPlotHovered() {
+			mouse := implot.GetPlotMousePos()
+			a.sampleTime = min(max(float32(mouse.X), 0.0), a.duration)
+		}
 		if a.showTooltip && implot.IsPlotHovered() {
 			mouse := implot.GetPlotMousePos()
 
@@ -679,68 +757,123 @@ func (a *UnitPreviewAnimation) Draw(useRestPose *bool) {
 			translationChannel := a.translations[0]
 			rotationChannel := a.rotations[0]
 			scaleChannel := a.scales[0]
-			translation := translationChannel.Sample(float32(mouse.X))
-			rotation := rotationChannel.Sample(float32(mouse.X))
-			scale := scaleChannel.Sample(float32(mouse.X))
+			var nearestTranslation mgl32.Vec3 = mgl32.Vec3{
+				math.MaxFloat32,
+				math.MaxFloat32,
+				math.MaxFloat32,
+			}
+			var nearestRotation mgl32.Vec4 = mgl32.Vec4{
+				math.MaxFloat32,
+				math.MaxFloat32,
+				math.MaxFloat32,
+				math.MaxFloat32,
+			}
+			var nearestScale mgl32.Vec3 = mgl32.Vec3{
+				math.MaxFloat32,
+				math.MaxFloat32,
+				math.MaxFloat32,
+			}
+
+			nearestTranslationNames := [3]string{}
+			nearestRotationNames := [4]string{}
+			nearestScaleNames := [3]string{}
+			nearestTranslationIndices := [3]int32{-1, -1, -1}
+			nearestRotationIndices := [4]int32{-1, -1, -1, -1}
+			nearestScaleIndices := [3]int32{-1, -1, -1}
+
 			imgui.BeginTooltip()
 			imutils.Textf("Time: %.2fs", min(max(float32(mouse.X), 0.0), a.duration))
+			var currTranslation, currScale mgl32.Vec3
+			var currRotation mgl32.Vec4
 			for i := range items.LegendCount() {
-				if i > 0 && i%10 == 0 {
+				if i%10 == 0 {
 					translationChannel = a.translations[uint32(i/10)]
 					rotationChannel = a.rotations[uint32(i/10)]
 					scaleChannel = a.scales[uint32(i/10)]
-					translation = translationChannel.Sample(float32(mouse.X))
-					rotation = rotationChannel.Sample(float32(mouse.X))
-					scale = scaleChannel.Sample(float32(mouse.X))
+					currTranslation = translationChannel.Sample(float32(mouse.X))
+					currRotationQ := rotationChannel.Sample(float32(mouse.X))
+					currRotation = currRotationQ.V.Vec4(currRotationQ.W)
+					currScale = scaleChannel.Sample(float32(mouse.X))
 				}
 				if !items.LegendItem(i).Show() {
 					continue
 				}
-				boneName := a.lookupThinHash(a.names[uint32(i/10)])
-				switch i % 10 {
-				case 0:
-					imutils.Textf("%v Translation.X: %.3f", boneName, translation.X())
-				case 1:
-					imutils.Textf("%v Translation.Y: %.3f", boneName, translation.Y())
-				case 2:
-					imutils.Textf("%v Translation.Z: %.3f", boneName, translation.Z())
-				case 3:
-					imutils.Textf("%v Rotation.X: %.3f", boneName, rotation.X())
-				case 4:
-					imutils.Textf("%v Rotation.Y: %.3f", boneName, rotation.Y())
-				case 5:
-					imutils.Textf("%v Rotation.Z: %.3f", boneName, rotation.Z())
-				case 6:
-					imutils.Textf("%v Rotation.W: %.3f", boneName, rotation.W)
-				case 7:
-					imutils.Textf("%v Scale.X: %.3f", boneName, scale.X())
-				case 8:
-					imutils.Textf("%v Scale.Y: %.3f", boneName, scale.Y())
-				case 9:
-					imutils.Textf("%v Scale.Z: %.3f", boneName, scale.Z())
+				channelIdx := i % 10
+				for idx := range 4 {
+					if channelIdx < 4 && idx < len(nearestTranslation) && mgl32.Abs(float32(mouse.Y)-currTranslation[idx]) < mgl32.Abs(float32(mouse.Y)-nearestTranslation[idx]) {
+						nearestTranslation[idx] = currTranslation[idx]
+						nearestTranslationNames[idx] = a.getBoneName(uint32(i / 10))
+						nearestTranslationIndices[idx] = channelIdx
+					}
+					if channelIdx >= 4 && channelIdx < 8 && mgl32.Abs(float32(mouse.Y)-currRotation[idx]) < mgl32.Abs(float32(mouse.Y)-nearestRotation[idx]) {
+						nearestRotation[idx] = currRotation[idx]
+						nearestRotationNames[idx] = a.getBoneName(uint32(i / 10))
+						nearestRotationIndices[idx] = channelIdx
+					}
+					if channelIdx >= 8 && idx < len(nearestScale) && mgl32.Abs(float32(mouse.Y)-currScale[idx]) < mgl32.Abs(float32(mouse.Y)-nearestScale[idx]) {
+						nearestScale[idx] = currScale[idx]
+						nearestScaleNames[idx] = a.getBoneName(uint32(i / 10))
+						nearestScaleIndices[idx] = channelIdx
+					}
 				}
 			}
+
+			const xyzw = "XYZW"
+			for i, idx := range nearestTranslationIndices {
+				if idx == -1 {
+					continue
+				}
+				// This doesn't do what I hoped it would do
+				// (highlight the hovered channel)
+				// items.LegendItem(idx).SetLegendHovered(true)
+				imutils.Textf("%v Translation.%v: %.3f", nearestTranslationNames[i], string(xyzw[i]), nearestTranslation[i])
+			}
+			for i, idx := range nearestRotationIndices {
+				if idx == -1 {
+					continue
+				}
+				// items.LegendItem(idx).SetLegendHovered(true)
+				imutils.Textf("%v Rotation.%v: %.3f", nearestRotationNames[i], string(xyzw[i]), nearestRotation[i])
+
+			}
+			for i, idx := range nearestScaleIndices {
+				if idx == -1 {
+					continue
+				}
+				// items.LegendItem(idx).SetLegendHovered(true)
+				imutils.Textf("%v Scale.%v: %.3f", nearestScaleNames[i], string(xyzw[i]), nearestScale[i])
+			}
+			// plot.SetItems(items)
+			// implot.GetCurrentContext().SetCurrentPlot(plot)
+
 			imgui.EndTooltip()
 		}
 		implot.EndPlot()
 	}
-	label := "Show All"
+	label := "Show All Channels"
 	if a.showAll {
-		label = "Hide All"
+		label = "Hide All Channels"
 	}
 	if imgui.Button(label) {
 		a.showAll = !a.showAll
 		a.showAllDirty = true
 	}
 	imgui.SameLine()
-	imgui.Checkbox("Show Tooltip", &a.showTooltip)
-	imgui.SameLine()
-	imgui.Checkbox("Rest Pose", useRestPose)
-	imgui.SameLine()
-	imgui.Checkbox("Root Motion "+fnt.I.Info, &a.rootMotion)
+	imgui.Checkbox("Show Debug Tooltip", &a.showTooltip)
 	if imgui.IsItemHovered() {
 		imgui.BeginTooltip()
-		imgui.Text("Allows the animation to move the root bone,\ncausing the model to move in 3D space.\nDisabling this makes walk cycles easier to preview.")
+		imgui.Text("Shows the values of the nearest channel at the hovered time in a tooltip.\nMostly useful for debug purposes.")
 		imgui.EndTooltip()
+	}
+	if a.displayMode == AnimationController {
+		imgui.SameLine()
+		imgui.Checkbox("Rest Pose", &a.restPose)
+		imgui.SameLine()
+		imgui.Checkbox("Root Motion "+fnt.I.Info, &a.rootMotion)
+		if imgui.IsItemHovered() {
+			imgui.BeginTooltip()
+			imgui.Text("Allows the animation to move the root bone,\ncausing the model to move in 3D space.\nDisabling this makes walk cycles easier to preview.")
+			imgui.EndTooltip()
+		}
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/xypwn/filediver/dds"
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/stingray"
+	"github.com/xypwn/filediver/stingray/animation"
 	"github.com/xypwn/filediver/stingray/entity"
 	stingray_package "github.com/xypwn/filediver/stingray/package"
 	"github.com/xypwn/filediver/stingray/shading_environment"
@@ -46,6 +47,7 @@ const (
 	AutoPreviewFont
 	AutoPreviewPackage
 	AutoPreviewStateMachine
+	AutoPreviewAnimation
 )
 
 type AutoPreview struct {
@@ -62,6 +64,7 @@ type AutoPreview struct {
 		xaml         *XamlPreview
 		font         *FontPreview
 		stateMachine *StateMachinePreview
+		animation    *AnimationPreview
 	}
 
 	hashes               map[stingray.Hash]string
@@ -124,6 +127,7 @@ func NewAutoPreview(otoCtx *oto.Context, audioSampleRate int, hashes map[stingra
 	pv.previews.xaml = NewXamlPreview()
 	pv.previews.font = NewFontPreview()
 	pv.previews.stateMachine = NewStateMachinePreview(pv.lookupHash, pv.lookupThinHash)
+	pv.previews.animation = NewAnimationPreview(pv.lookupHash, pv.lookupThinHash, AnimationPreviewOnly)
 	return pv, nil
 }
 
@@ -387,6 +391,20 @@ func (pv *AutoPreview) LoadFile(ctx context.Context, fileID stingray.FileID, max
 			return
 		}
 		pv.previews.stateMachine.Load(data, fileID)
+	case stingray.Sum("animation"):
+		pv.activeType = AutoPreviewAnimation
+		if err := loadFiles(stingray.DataMain); err != nil {
+			pv.err = err
+			return
+		}
+		data, err := animation.LoadAnimation(
+			bytes.NewReader(data[stingray.DataMain]),
+		)
+		if err != nil {
+			pv.err = fmt.Errorf("loading state machine file: %w", err)
+			return
+		}
+		pv.previews.animation.Load(data, fileID)
 	case stingray.Sum("material"):
 		pv.activeType = AutoPreviewMaterial
 		if err := loadFiles(stingray.DataMain); err != nil {
@@ -492,6 +510,8 @@ func (pv *AutoPreview) Draw(name string) bool {
 		pv.previews.font.Draw(name)
 	case AutoPreviewStateMachine:
 		pv.previews.stateMachine.Draw(name)
+	case AutoPreviewAnimation:
+		pv.previews.animation.Draw(name)
 	default:
 		panic("unhandled case")
 	}

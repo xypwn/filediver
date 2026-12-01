@@ -23,7 +23,6 @@ import (
 	"github.com/xypwn/filediver/cmd/filediver-gui/widgets"
 	"github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews/common"
 	preview_mats "github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews/materials"
-	preview_unit "github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews/unit"
 	datalib "github.com/xypwn/filediver/datalibrary"
 	"github.com/xypwn/filediver/datalibrary/enum"
 	"github.com/xypwn/filediver/dds"
@@ -56,6 +55,8 @@ var SPEEDTREE = stingray.Sum("speedtree")
 var PREFAB = stingray.Sum("prefab")
 var LEVEL = stingray.Sum("level")
 var MATERIAL = stingray.Sum("material")
+var ANIMATION = stingray.Sum("animation")
+var STATEMACHINE = stingray.Sum("state_machine")
 
 type unitPreviewObject struct {
 	vao       uint32   // vertex array object
@@ -139,11 +140,12 @@ type UnitPreviewState struct {
 	getOverride     func(stingray.FileID) stingray.FileID
 	objectOverrides map[stingray.FileID]stingray.FileID
 
-	objectDrawList      map[stingray.FileID]map[string][]float32
-	objects             map[stingray.FileID]map[string]unitPreviewObject
-	objectsShown        map[stingray.FileID]map[string]bool
-	objectsShownDefault map[stingray.FileID]map[string]bool
-	objectsSelected     map[stingray.FileID]map[string]bool
+	objectDrawList       map[stingray.FileID]map[string][]float32
+	objects              map[stingray.FileID]map[string]unitPreviewObject
+	objectsShown         map[stingray.FileID]map[string]bool
+	objectsShownDefault  map[stingray.FileID]map[string]bool
+	objectsSelected      map[stingray.FileID]map[string]bool
+	objectsStateMachines map[stingray.FileID]stingray.FileID
 
 	treeViewShown bool
 	treeViewDrawn bool
@@ -170,13 +172,12 @@ type UnitPreviewState struct {
 	aabb    map[stingray.FileID]map[string][2]mgl32.Vec3
 	aabbMat map[stingray.FileID]map[string]mgl32.Mat4
 
-	animation         *preview_unit.UnitPreviewAnimation
+	animation         *AnimationPreview
 	boneMap           map[stingray.ThinHash]uint8
 	stateMachine      *StateMachinePreview
 	stateMachineShown bool
 	stateMachineDrawn bool
 	enableAnimation   bool
-	restPose          bool
 
 	// For fitting mesh to screen and debug info
 	meshPositions map[stingray.FileID]map[string][][3]float32
@@ -253,7 +254,7 @@ func NewUnitPreview(
 	pv.getOverride = getOverride
 	pv.getResource = getResource
 
-	pv.animation = preview_unit.NewAnimation(lookupThinHash)
+	pv.animation = NewAnimationPreview(lookupHash, lookupThinHash, AnimationController)
 	pv.stateMachine = NewStateMachinePreview(lookupHash, lookupThinHash)
 	pv.stateMachine.SetMode(AnimationSelector)
 
@@ -1132,6 +1133,10 @@ func (pv *UnitPreviewState) loadUnit(fileID stingray.FileID, mainData, gpuData [
 		if pv.stateMachine.StateMachine == nil && info.StateMachine.Value != 0x0 {
 			pv.loadStateMachine(info.StateMachine)
 		}
+		if pv.objectsStateMachines == nil {
+			pv.objectsStateMachines = make(map[stingray.FileID]stingray.FileID)
+		}
+		pv.objectsStateMachines[fileID] = stingray.NewFileID(info.StateMachine, STATEMACHINE)
 	}
 
 	setModelPos := len(pv.objects) == 0
@@ -2313,7 +2318,7 @@ func (pv *UnitPreviewState) drawLists(_ imgui.Vec2, model, view, projection mgl3
 	for _, fileId := range sortedFileIds {
 		sortedMeshes := slices.Sorted(maps.Keys(pv.objects[fileId]))
 		for _, mesh := range sortedMeshes {
-			pv.updateBones(fileId.Name, pv.objects[fileId][mesh].matrix)
+			pv.updateBones(fileId, pv.objects[fileId][mesh].matrix)
 			list := pv.objectDrawList[fileId][mesh]
 			instanceCount := int32(len(list)) / (7 * 4)
 			object := pv.objects[fileId][mesh]
@@ -3414,7 +3419,7 @@ Drag to toggle multiple items (right-click to cancel)`)
 var currentAnimation = stingray.Hash{}
 
 func (pv *UnitPreviewState) drawAnimationSelector() {
-	if pv.stateMachineDrawn = imgui.BeginV(fnt.I.DirectionsRun+" Select Animation", &pv.stateMachineShown, imgui.WindowFlagsNoFocusOnAppearing); pv.stateMachineDrawn && pv.enableAnimation {
+	if pv.stateMachineDrawn = imgui.BeginV(fnt.I.DirectionsRun+" Select Animation", &pv.stateMachineShown, imgui.WindowFlagsNone); pv.stateMachineDrawn && pv.enableAnimation {
 		pv.stateMachine.Draw("animation selector")
 		if pv.stateMachine.GetSelection() != currentAnimation {
 			currentAnimation = pv.stateMachine.GetSelection()
@@ -3425,14 +3430,14 @@ func (pv *UnitPreviewState) drawAnimationSelector() {
 }
 
 func (pv *UnitPreviewState) drawKeyframes() {
-	if imgui.BeginV(fnt.I.Timeline+" Keyframes", nil, imgui.WindowFlagsNoFocusOnAppearing) {
-		pv.animation.Draw(&pv.restPose)
+	if imgui.BeginV(fnt.I.Timeline+" Keyframes", nil, imgui.WindowFlagsNone) {
+		pv.animation.Draw("Animation Controller")
 	}
 	imgui.End()
 }
 
-func (pv *UnitPreviewState) updateBones(hash stingray.Hash, matrix mgl32.Mat4) {
-	result := pv.animation.Sample(hash, matrix)
+func (pv *UnitPreviewState) updateBones(fileID stingray.FileID, matrix mgl32.Mat4) {
+	result := pv.animation.Sample(fileID.Name, matrix)
 	if result == nil {
 		return
 	}
@@ -3441,8 +3446,14 @@ func (pv *UnitPreviewState) updateBones(hash stingray.Hash, matrix mgl32.Mat4) {
 		return
 	}
 	animate := uint32(1)
-	if pv.restPose {
+	if pv.animation.UseRestPose() || !pv.enableAnimation {
 		animate = 0
+	}
+	if pv.objectsStateMachines != nil {
+		stateMachine, contains := pv.objectsStateMachines[fileID]
+		if !contains || stateMachine.Name.Value == 0x0 {
+			animate = 0
+		}
 	}
 	boneMatrices.Set("animate", &animate)
 	boneMatrices.Set("bones[0]", result)
@@ -3461,6 +3472,6 @@ func (pv *UnitPreviewState) loadAnimation(fileName stingray.Hash) error {
 	if err != nil {
 		return fmt.Errorf("parsing %v.animation data: %v", pv.lookupHash(fileName), err)
 	}
-	pv.animation.Load(info)
+	pv.animation.Load(info, stingray.NewFileID(fileName, ANIMATION))
 	return nil
 }
