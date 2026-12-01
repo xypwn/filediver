@@ -454,8 +454,11 @@ func (a *AnimationPreview) Sample(hash stingray.Hash, offset mgl32.Mat4) []mgl32
 		}
 		curr := skeleton[idx]
 		globalTransform := parentTransform.Mul4(curr.LocalTransform)
+		boneMatrix := globalTransform.Mul4(curr.Matrix.Inv().Mul4(offset))
 		if curr.TargetIndex != -1 {
-			a.boneMatrices[curr.TargetIndex] = globalTransform.Mul4(curr.Matrix.Inv().Mul4(offset))
+			a.boneMatrices[curr.TargetIndex] = boneMatrix
+		} else {
+			a.boneMatrices[curr.Index] = boneMatrix
 		}
 		for _, child := range curr.Children {
 			recurse(int(child), globalTransform)
@@ -473,7 +476,6 @@ func (a *AnimationPreview) Load(info *animation.Animation, name stingray.FileID)
 	a.scales = make(map[uint32]scaleChannel)
 	a.boneCount = info.Header.BoneCount
 	a.frameCount = uint32(len(info.Entries))
-	a.boneMatrices = make([]mgl32.Mat4, a.boneCount)
 	a.resetMatrices()
 	a.duration = info.Header.AnimationLength
 	a.reloaded = true

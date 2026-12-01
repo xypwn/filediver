@@ -2146,8 +2146,9 @@ func (pv *UnitPreviewState) loadArmorSet(armorSets []datalib.ArmorSet) {
 	pv.loadBones(avatarHash)
 	data, _, _ := pv.getResource(avatarUnit, stingray.DataMain)
 	info, _ := unit.LoadInfo(bytes.NewReader(data))
+	avatarStateMachine := info.StateMachine
 	pv.animation.LoadSkeleton(avatarHash, info, pv.boneMap)
-	pv.loadStateMachine(info.StateMachine)
+	pv.loadStateMachine(avatarStateMachine)
 	pv.enableAnimation = true
 
 	setId := armorSets[selectedSet].SetId
@@ -2186,6 +2187,10 @@ func (pv *UnitPreviewState) loadArmorSet(armorSets []datalib.ArmorSet) {
 			if err := pv.loadUnit(fileId, unitMain, unitGpu); err != nil {
 				continue
 			}
+			if pv.objectsStateMachines == nil {
+				pv.objectsStateMachines = make(map[stingray.FileID]stingray.FileID)
+			}
+			pv.objectsStateMachines[fileId] = stingray.NewFileID(avatarStateMachine, STATEMACHINE)
 			switch set.UnitMetadata[childHash].BodyType {
 			case datalib.BodyTypeAny:
 				node := pv.nodes[stingray.Sum("body_any")]
