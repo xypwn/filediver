@@ -606,6 +606,33 @@ func (a *AnimationPreview) drawControls() {
 	cursorPos.Y += buttonHeight / 4
 	imgui.SetCursorScreenPos(cursorPos)
 	imutils.Textf("%v / %v", time.UnixMilli(int64(a.sampleTime*1000)).In(time.UTC).Format(timeFormat), time.UnixMilli(int64(a.duration*1000)).In(time.UTC).Format(timeFormat))
+
+	controlsHintLabel := fnt.I.Info + " Controls"
+	labelSize := imgui.CalcTextSize(controlsHintLabel)
+	imgui.SameLine()
+	availSize := imgui.ContentRegionAvail()
+	cursorPos = imgui.CursorScreenPos()
+	cursorPos.X += availSize.X - labelSize.X
+	cursorPos.Y += buttonHeight / 2
+	imgui.SetCursorScreenPos(cursorPos)
+	imgui.Text(controlsHintLabel)
+	if imgui.IsItemHovered() {
+		imgui.BeginTooltip()
+		imgui.SeparatorText("Animation Controls")
+		imgui.BulletText("Left click: Set animation time")
+		imgui.BulletText("Double left click: Reframe keyframe plot")
+		imgui.BulletText("Middle click drag: Pan keyframe plot")
+		imgui.BulletText("Right click: Plot context menu")
+		imgui.EndTooltip()
+	}
+}
+
+func (a *AnimationPreview) drawPreviewHeader() {
+	imgui.SeparatorText(fmt.Sprintf("%v.animation", a.lookupHash(a.animationName)))
+	imutils.Textf("Duration: %.2f seconds", a.duration)
+	imutils.Textf("Number of bones: %v", a.boneCount)
+	imutils.Textf("Number of keyframes: %v", a.frameCount)
+	imutils.Textcf(imgui.NewVec4(1.0, 1.0, 1.0, 0.5), "To preview an animation on a model, load a unit file and click the \"Show Animation Selector\" button, then select an animation from the list.")
 }
 
 func (a *AnimationPreview) Draw(name string) {
@@ -616,11 +643,7 @@ func (a *AnimationPreview) Draw(name string) {
 	case AnimationController:
 		a.drawControls()
 	case AnimationPreviewOnly:
-		imgui.SeparatorText(fmt.Sprintf("%v.animation", a.lookupHash(a.animationName)))
-		imutils.Textf("Duration: %.2f seconds", a.duration)
-		imutils.Textf("Number of bones: %v", a.boneCount)
-		imutils.Textf("Number of keyframes: %v", a.frameCount)
-		imutils.Textcf(imgui.NewVec4(1.0, 1.0, 1.0, 0.5), "To preview an animation on a model, load a unit file and click the \"Show Animation Selector\" button, then select an animation from the list.")
+		a.drawPreviewHeader()
 	}
 
 	if a.reloaded {
@@ -677,6 +700,11 @@ func (a *AnimationPreview) Draw(name string) {
 			rotation := a.rotations[targetIdx]
 			scale := a.scales[targetIdx]
 			boneName := a.getBoneName(targetIdx)
+			if boneName == "attach_cam_1" {
+				// Attach cam 1 has an extreme outlying scale of 50 which skews the entire animation
+				// graph when displayed. We can just skip it instead.
+				continue
+			}
 
 			var plotPointsTranslationX []implot.PlotPoint
 			var plotPointsTranslationY []implot.PlotPoint

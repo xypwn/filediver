@@ -229,7 +229,7 @@ func (pv *StateMachinePreview) drawList() {
 	if imgui.BeginListBoxV("##Files Preview", imgui.NewVec2(-1.0, -1.0)) {
 		for _, id := range pv.shownFiles {
 			isSelected := id == pv.selection
-			if imgui.SelectableBoolV(pv.lookupHash(id), isSelected, imgui.SelectableFlagsNone, imgui.NewVec2(0.0, 0.0)) {
+			if imgui.SelectableBoolV(pv.lookupHash(id), isSelected, imgui.SelectableFlagsSelectOnNav, imgui.NewVec2(0.0, 0.0)) {
 				pv.selection = id
 			}
 			if isSelected {
