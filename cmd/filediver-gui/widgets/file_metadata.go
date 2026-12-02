@@ -27,6 +27,14 @@ func FileMetadata(meta app.FileMetadata) {
 				}
 				drawHash(h)
 			}
+		case []stingray.ThinHash:
+			for i, h := range val {
+				if i != 0 {
+					imgui.SameLineV(0, 0)
+					imutils.Textf(",")
+				}
+				drawThinHash(h)
+			}
 		case stingray.Hash:
 			drawHash(val)
 		case stingray.ThinHash:
