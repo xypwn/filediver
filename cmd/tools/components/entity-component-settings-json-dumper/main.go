@@ -50,7 +50,11 @@ func main() {
 	}
 
 	dataDir, err := stingray.OpenDataDir(ctx, filepath.Join(gameDir, "data"), func(curr, total int) {
-		prt.Statusf("Reading metadata %.0f%%", float64(curr)/float64(total)*100)
+		suffix := "..."
+		if total != 0 {
+			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
+		}
+		prt.Statusf("Initializing: %s", suffix)
 	})
 	if err != nil {
 		prt.Fatalf("Could not open data dir: %v", err)

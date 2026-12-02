@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 
@@ -23,6 +24,7 @@ import (
 	extr_level "github.com/xypwn/filediver/extractor/level"
 	"github.com/xypwn/filediver/stingray"
 	"github.com/xypwn/filediver/stingray/level"
+	"github.com/xypwn/filediver/util"
 )
 
 var prt app.Printer
@@ -91,9 +93,13 @@ func main() {
 		prt.Fatalf("Unable to detect game install directory.")
 	}
 
-	a, err := app.OpenGameDir(ctx, gameDir, nil, nil, stingray.ThinHash{}, func(curr int, total int) {
-		prt.Statusf("Opening game directory %.0f%%", float64(curr)/float64(total)*100)
-	})
+	a, err := app.OpenGameDir(ctx, gameDir, nil, nil, stingray.ThinHash{}, func(task string, curr int, total int) {
+		suffix := "..."
+		if total != 0 {
+			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
+		}
+		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
+	}, false, "", "")
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			prt.NoStatus()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -249,13 +250,14 @@ func (gd *GameData) GoExport(extractCtx context.Context, files []stingray.FileID
 
 type GameDataLoad struct {
 	sync.Mutex
-	Progress float32
-	Result   *GameData
-	Err      error
-	Done     bool
+	ProgressTask string
+	Progress     float32
+	Result       *GameData
+	Err          error
+	Done         bool
 }
 
-func (gd *GameDataLoad) loadGameData(ctx context.Context, gameDir string) {
+func (gd *GameDataLoad) loadGameData(ctx context.Context, gameDir string, cacheDir string) {
 	if gameDir == "" {
 		var err error
 		gameDir, err = app.DetectGameDir()
@@ -268,11 +270,22 @@ func (gd *GameDataLoad) loadGameData(ctx context.Context, gameDir string) {
 		}
 	}
 
-	a, err := app.OpenGameDir(ctx, gameDir, hashes.ParseHashes(hashes.Hashes), hashes.ParseHashes(hashes.ThinHashes), stingray_strings.LanguageFriendlyNameToHash["English (US)"], func(curr, total int) {
+	// TODO: Deduplicate this segment with CLI
+	versionForCache := version
+	if value := os.Getenv("FILEDIVER_CACHE_GEN"); value != "" {
+		versionForCache = "DEV-CACHEGEN::" + value
+	}
+
+	a, err := app.OpenGameDir(ctx, gameDir, hashes.ParseHashes(hashes.Hashes), hashes.ParseHashes(hashes.ThinHashes), stingray_strings.LanguageFriendlyNameToHash["English (US)"], func(task string, curr, total int) {
 		gd.Lock()
-		gd.Progress = float32(curr+1) / float32(total)
+		gd.ProgressTask = task
+		if curr == 0 && total == 0 {
+			gd.Progress = -1
+		} else {
+			gd.Progress = float32(curr+1) / float32(total)
+		}
 		gd.Unlock()
-	})
+	}, versionForCache != "", cacheDir, versionForCache)
 	if err != nil {
 		gd.Lock()
 		gd.Err = err
@@ -290,7 +303,7 @@ func (gd *GameDataLoad) loadGameData(ctx context.Context, gameDir string) {
 
 // GoLoadGameData asynchronously loads the game data.
 // Pass string "<auto-detect>" or empty string to gameDir to auto-detect.
-func (gd *GameDataLoad) GoLoadGameData(ctx context.Context, gameDir string) {
+func (gd *GameDataLoad) GoLoadGameData(ctx context.Context, gameDir string, cacheDir string) {
 	gd.Progress = 0
 	gd.Result = nil
 	gd.Err = nil
@@ -298,5 +311,5 @@ func (gd *GameDataLoad) GoLoadGameData(ctx context.Context, gameDir string) {
 	if gameDir == "<auto-detect>" {
 		gameDir = ""
 	}
-	go gd.loadGameData(ctx, gameDir)
+	go gd.loadGameData(ctx, gameDir, cacheDir)
 }

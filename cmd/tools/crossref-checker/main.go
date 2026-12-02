@@ -14,6 +14,7 @@ import (
 	"github.com/xypwn/filediver/app"
 	"github.com/xypwn/filediver/hashes"
 	"github.com/xypwn/filediver/stingray"
+	"github.com/xypwn/filediver/util"
 )
 
 func sortedMapFileIDKeys[V any](m map[stingray.FileID]V) []stingray.FileID {
@@ -199,9 +200,13 @@ func main() {
 	ctx := context.Background() // no need to exit cleanly since we're only reading
 	knownHashes := hashes.ParseHashes(hashes.Hashes)
 	knownThinHashes := hashes.ParseHashes(hashes.ThinHashes)
-	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray.ThinHash{}, func(curr, total int) {
-		prt.Statusf("Reading metadata %.0f%%", float64(curr)/float64(total)*100)
-	})
+	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray.ThinHash{}, func(task string, curr, total int) {
+		suffix := "..."
+		if total != 0 {
+			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
+		}
+		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
+	}, false, "", "")
 	if err != nil {
 		prt.Fatalf("Error opening game dir: %v", err)
 	}

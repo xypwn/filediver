@@ -41,6 +41,7 @@ import (
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/stingray"
 	"github.com/xypwn/filediver/stingray/entity"
+	"github.com/xypwn/filediver/util"
 	"golang.design/x/clipboard"
 )
 
@@ -127,6 +128,7 @@ type guiApp struct {
 	preferencesPath    string
 	preferences        Preferences
 	defaultPreferences Preferences
+	cacheDir           string
 
 	otoCtx          *oto.Context
 	audioSampleRate int
@@ -216,6 +218,7 @@ func newGUIApp(showErrorPopup func(error)) *guiApp {
 		showErrorPopup:             showErrorPopup,
 		ctx:                        context.Background(),
 		preferencesPath:            filepath.Join(xdg.DataHome, "filediver", "preferences.json"),
+		cacheDir:                   filepath.Join(xdg.DataHome, "filediver", "cache"),
 		audioSampleRate:            48000,
 		filesSelectedForExport:     map[stingray.FileID]struct{}{},
 		selectedGameFileTypes:      map[stingray.Hash]struct{}{},
@@ -381,7 +384,7 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 	}
 
 	// Load game files
-	a.gameDataLoad.GoLoadGameData(a.ctx, a.extractorConfig.Gamedir)
+	a.gameDataLoad.GoLoadGameData(a.ctx, a.extractorConfig.Gamedir, a.cacheDir)
 	//a.gameData = &GameData{App: &app.App{DataDir: &stingray.DataDir{}}}
 
 	return nil
@@ -751,16 +754,16 @@ func (a *guiApp) drawBrowserWindow() {
 				}
 			} else {
 				progress := a.gameDataLoad.Progress
-				if progress != 1 {
-					imutils.Textf(fnt.I.HourglassTop + " Loading game data...")
-				} else {
-					imutils.Textf(fnt.I.HourglassTop + " Processing game data...")
+				task := util.PrettyTitleCase(a.gameDataLoad.ProgressTask)
+				imutils.Textf(fnt.I.HourglassTop+" Initializing: %s...", task)
+				if progress == -1 {
 					progress = -float32(imgui.Time())
 				}
 				imgui.ProgressBar(progress)
 			}
 			a.gameDataLoad.Unlock()
 		} else {
+			imutils.Textf("Build: %s", a.gameData.GameBuildInfo.Combined)
 			searchBarWidth := imgui.ContentRegionAvail().X
 			{
 				style := imgui.CurrentStyle()
@@ -1241,7 +1244,7 @@ func (a *guiApp) drawExtractorConfigWindow() {
 		if widgets.ConfigEditor(&a.extractorConfig, &a.extractorConfigShowAdvanced, &a.extractorConfigSearchQuery) {
 			if a.extractorConfig.Gamedir != prevExtrCfg.Gamedir {
 				a.gameData = nil
-				a.gameDataLoad.GoLoadGameData(a.ctx, a.extractorConfig.Gamedir)
+				a.gameDataLoad.GoLoadGameData(a.ctx, a.extractorConfig.Gamedir, a.cacheDir)
 			}
 			if a.extractorConfig.Planet.Name != prevExtrCfg.Planet.Name || a.extractorConfig.Planet.City != prevExtrCfg.Planet.City {
 				a.gameData.UpdateAssetOverrides(a.extractorConfig.Planet.Name, a.extractorConfig.Planet.City)
@@ -1391,7 +1394,7 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 			if a.checkingForUpdates {
 				imgui.ProgressBarV(-1*float32(imgui.Time()), imutils.SVec2(250, 0), "Checking for updates")
 			} else if a.checkUpdatesNewVersion == version {
-				imutils.Textcf(imgui.NewVec4(0, 0.7, 0, 1), fnt.I.Check+"Up-to-date (version %v)", version)
+				imutils.Textcf(imgui.NewVec4(0, 0.7, 0, 1), fnt.I.Check+"Up-to-date (%v)", PrettyVersion())
 			} else {
 				imutils.Textcf(imgui.NewVec4(0.8, 0.8, 0, 1), fnt.I.Exclamation+"New version available: %v", a.checkUpdatesNewVersion)
 				imgui.TextLinkOpenURLV(fnt.I.OpenInBrowser+" Download from Browser", a.checkUpdatesDownloadURL)
@@ -1670,11 +1673,7 @@ func (a *guiApp) drawAboutPopup() {
 			imgui.Image(a.icon.TextureRef, imutils.SVec2(64, 64))
 		}
 		imutils.PopFontScale()
-		if version != "" {
-			imutils.Textf("version: %v", version)
-		} else {
-			imgui.TextUnformatted("development version")
-		}
+		imgui.TextUnformatted(util.PrettyTitleCase(PrettyVersion()))
 		drawLicense := func(heading, body string) {
 			if imgui.CollapsingHeaderBoolPtr(heading, nil) {
 				imgui.PushTextWrapPos()
@@ -1775,11 +1774,16 @@ func randomHexString(nBytes int) string {
 }
 
 func main() {
-	if (version == "" || version == "v0.0.0") && !(os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND") != "") {
-		fmt.Println(`Development version detected.
-To use blender importer, EITHER:
+	// TODO: Deduplicate this section with filediver-cli.
+	if version == "" || version == "v0.0.0" {
+		fmt.Println("== Development Version Detected ==")
+		if os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND") == "" {
+			fmt.Println(`To use blender importer, EITHER:
  - use 'go run -ldflags "-X main.version=v0.0.0" ./cmd/filediver-gui' (replace v0.0.0 with a real version)
  - set FILEDIVER_BLENDER_IMPORTER_COMMAND to a custom command (e.g. uv run scripts/hd2_accurate_blender_importer.py)`)
+		}
+		fmt.Println(`To use the cache:
+ - Set FILEDIVER_CACHE_GEN to some value that corresponds to the current version of cache data structures. ALWAYS change this whenever you change a cache data structure to make sure the program doesn't load garbage from the cache.`)
 	}
 
 	clipboardOk := clipboard.Init() == nil
