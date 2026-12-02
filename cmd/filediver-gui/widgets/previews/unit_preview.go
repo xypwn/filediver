@@ -18,6 +18,7 @@ import (
 	"github.com/go-gl/gl/v4.3-core/gl"
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/x448/float16"
+	"github.com/xypwn/filediver/app/appconfig"
 	fnt "github.com/xypwn/filediver/cmd/filediver-gui/fonts"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imutils"
 	"github.com/xypwn/filediver/cmd/filediver-gui/widgets"
@@ -231,6 +232,7 @@ func NewUnitPreview(
 	ArmorParams common.ExtractorArmorParameters,
 	lookupHash func(stingray.Hash) string,
 	lookupThinHash func(stingray.ThinHash) string,
+	cfg *appconfig.Config,
 ) (*UnitPreviewState, error) {
 	var err error
 
@@ -255,7 +257,7 @@ func NewUnitPreview(
 	pv.getResource = getResource
 
 	pv.animation = NewAnimationPreview(lookupHash, lookupThinHash, AnimationController)
-	pv.stateMachine = NewStateMachinePreview(lookupHash, lookupThinHash)
+	pv.stateMachine = NewStateMachinePreview(cfg, lookupHash, lookupThinHash)
 	pv.stateMachine.SetMode(AnimationSelector)
 
 	boundingBoxMaterial := preview_mats.NewDebugObjectMaterial("bounding box")

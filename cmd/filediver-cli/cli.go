@@ -90,6 +90,9 @@ func cliHandleArgs(configStruct any, addExtraArgs func(argp *argparse.Parser)) (
 	values := map[string]*string{}
 	flags := map[string]*bool{}
 	for _, field := range fs.Fields {
+		if field.Hidden {
+			continue
+		}
 		isAdvanced := slices.Contains(field.Tags, "advanced")
 		if field.IsCategory {
 			category = strcase.ToDelimited(field.Name, ' ') + " options"

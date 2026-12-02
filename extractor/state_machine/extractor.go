@@ -130,10 +130,15 @@ type gltfStateMachine struct {
 	AllBones           []string                `json:"all_bones,omitempty"`
 }
 
-func addState(ctx *extractor.Context, doc *gltf.Document, boneInfo *bones.Info, state state_machine.State, animationMap map[stingray.Hash]uint32, animationVariables []gltfAnimationVariable) (*gltfState, error) {
+func addState(ctx *extractor.Context, doc *gltf.Document, boneInfo *bones.Info, state state_machine.State, animationMap map[stingray.Hash]uint32, animationVariables []gltfAnimationVariable, animationGlob glob.Glob) (*gltfState, error) {
 	cfg := ctx.Config()
 	stateAnimations := make([]gltfStateAnimation, 0)
 	for _, path := range state.AnimationHashes {
+		filename := ctx.LookupHash(path)
+		if !animationGlob.Match(path.String()) && !animationGlob.Match(filename) {
+			// Skip animations not in the glob to allow for filtering
+			continue
+		}
 		if _, contains := animationMap[path]; !contains {
 			animationIdx, err := animation.AddAnimation(ctx, doc, boneInfo, path)
 			if err != nil {
@@ -236,6 +241,12 @@ func AddStateMachine(ctx *extractor.Context, doc *gltf.Document, unitInfo *unit.
 	}
 
 	stateGlob, globErr := glob.Compile(cfg.Animation.State)
+	var animationGlob glob.Glob
+	if cfg.Animation.Glob != "*" {
+		animationGlob, globErr = glob.Compile(cfg.Animation.Glob)
+	} else {
+		animationGlob, globErr = glob.Compile(cfg.Animation.InternalGlob)
+	}
 
 	layers := make([]gltfLayer, 0)
 	animationMap := make(map[stingray.Hash]uint32)
@@ -253,7 +264,7 @@ func AddStateMachine(ctx *extractor.Context, doc *gltf.Document, unitInfo *unit.
 			if cfg.Model.EnableAnimationController {
 				state.ResolvedStateTransitions = resolveTransitions(ctx, state)
 			}
-			gltfState, err := addState(ctx, doc, boneInfo, state, animationMap, variableList)
+			gltfState, err := addState(ctx, doc, boneInfo, state, animationMap, variableList, animationGlob)
 			if err != nil {
 				ctx.Warnf("add state machine: %v", err)
 				continue

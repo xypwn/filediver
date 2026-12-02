@@ -56,6 +56,9 @@ func configEditorShownFields(query string, showAdvanced bool) map[string]bool {
 	{
 		var category string
 		for _, field := range appconfig.ConfigFields.Fields {
+			if field.Hidden {
+				continue
+			}
 			if field.IsCategory {
 				category = field.Name
 				continue

@@ -2,12 +2,14 @@ package previews
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/go-gl/mathgl/mgl32"
+	"github.com/xypwn/filediver/app/appconfig"
 	fnt "github.com/xypwn/filediver/cmd/filediver-gui/fonts"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imutils"
 	"github.com/xypwn/filediver/cmd/filediver-gui/textutils"
@@ -38,22 +40,27 @@ type StateMachinePreview struct {
 	queryBuf        string
 	shownFiles      []stingray.Hash
 	allFiles        []stingray.Hash
+	exportFiles     map[stingray.Hash]struct{}
 	availableEvents []stingray.ThinHash
 	layerStates     []layerStateEntry
 	displayMode     DisplayMode
 	selection       stingray.Hash
+	exportAll       bool
 
 	lookupHash     func(stingray.Hash) string
 	lookupThinHash func(stingray.ThinHash) string
+	cfg            *appconfig.Config
 }
 
-func NewStateMachinePreview(lookupHash func(stingray.Hash) string, lookupThinHash func(stingray.ThinHash) string) *StateMachinePreview {
+func NewStateMachinePreview(cfg *appconfig.Config, lookupHash func(stingray.Hash) string, lookupThinHash func(stingray.ThinHash) string) *StateMachinePreview {
 	return &StateMachinePreview{
 		queryBuf:    "",
 		displayMode: AnimationList,
+		exportAll:   true,
 
 		lookupHash:     lookupHash,
 		lookupThinHash: lookupThinHash,
+		cfg:            cfg,
 	}
 }
 
@@ -69,6 +76,24 @@ func (pv *StateMachinePreview) updateShownFiles() {
 	slices.SortFunc(pv.shownFiles, func(a, b stingray.Hash) int {
 		return strings.Compare(pv.lookupHash(a), pv.lookupHash(b))
 	})
+}
+
+func (pv *StateMachinePreview) updateAnimationGlob() {
+	if len(pv.exportFiles) == len(pv.allFiles) {
+		pv.cfg.Animation.InternalGlob = "*"
+	} else {
+		pv.exportAll = false
+	}
+	globBuilder := strings.Builder{}
+	globBuilder.WriteString("{")
+	for i, animation := range slices.Collect(maps.Keys(pv.exportFiles)) {
+		if i > 0 {
+			globBuilder.WriteString(",")
+		}
+		globBuilder.WriteString(animation.String())
+	}
+	globBuilder.WriteString("}")
+	pv.cfg.Animation.InternalGlob = globBuilder.String()
 }
 
 func (pv *StateMachinePreview) drawAnimationsTable(idx int, state state_machine.State) {
@@ -218,6 +243,75 @@ func (pv *StateMachinePreview) drawStates() {
 	imgui.EndChild()
 }
 
+func warnConfigIssues(enableAnimations bool, glob string) {
+	imutils.Textcf(imgui.NewVec4(0.5, 0.5, 0.0, 1.0), "Config Issue(s)!")
+	if !enableAnimations {
+		imgui.Text("Model -> EnableAnimations must be set to select animations for export")
+	}
+	if glob != "*" {
+		imgui.Text("Animation -> Glob must be * (the default) to select animations for export")
+	}
+}
+
+func (pv *StateMachinePreview) drawSelectAllForExportCheckbox() {
+	imgui.BeginDisabledV(!pv.cfg.Model.EnableAnimations || pv.cfg.Animation.Glob != "*")
+	imgui.PushItemFlag(imgui.ItemFlags(imgui.ItemFlagsMixedValue),
+		!pv.exportAll && len(pv.exportFiles) > 0)
+	if imgui.Checkbox("Select all for export", &pv.exportAll) {
+		if pv.exportAll {
+			for _, key := range pv.shownFiles {
+				pv.exportFiles[key] = struct{}{}
+			}
+		} else {
+			for _, key := range pv.shownFiles {
+				delete(pv.exportFiles, key)
+			}
+		}
+		pv.updateAnimationGlob()
+	}
+	imgui.PopItemFlag()
+	imgui.EndDisabled()
+	if imgui.IsItemHoveredV(imgui.HoveredFlagsAllowWhenDisabled) {
+		label := "Select all currently visible animations for export"
+		if pv.exportAll {
+			label = "Deselect all currently visible animations for export"
+		}
+		imgui.BeginTooltip()
+		if !pv.cfg.Model.EnableAnimations || pv.cfg.Animation.Glob != "*" {
+			warnConfigIssues(pv.cfg.Model.EnableAnimations, pv.cfg.Animation.Glob)
+		} else {
+			imgui.Text(label)
+		}
+		imgui.EndTooltip()
+	}
+}
+
+func (pv *StateMachinePreview) drawExportSelectCheckbox(id stingray.Hash) {
+	imgui.PushIDStr(id.String() + " checkbox")
+	imgui.BeginDisabledV(!pv.cfg.Model.EnableAnimations || pv.cfg.Animation.Glob != "*")
+	_, selected := pv.exportFiles[id]
+	if imgui.Checkbox("", &selected) {
+		pv.updateAnimationGlob()
+		if selected {
+			pv.exportFiles[id] = struct{}{}
+		} else {
+			delete(pv.exportFiles, id)
+		}
+	}
+	imgui.EndDisabled()
+	if imgui.IsItemHoveredV(imgui.HoveredFlagsAllowWhenDisabled) {
+		imgui.BeginTooltip()
+		if !pv.cfg.Model.EnableAnimations || pv.cfg.Animation.Glob != "*" {
+			warnConfigIssues(pv.cfg.Model.EnableAnimations, pv.cfg.Animation.Glob)
+		} else {
+			imgui.Text("Select for export")
+		}
+		imgui.EndTooltip()
+	}
+	imgui.PopID()
+	imgui.SameLine()
+}
+
 func (pv *StateMachinePreview) drawList() {
 	imutils.Textf("Animation Count: %v (%v/%v displayed)", len(pv.allFiles), len(pv.shownFiles), len(pv.allFiles))
 	imgui.SetNextItemWidth(imgui.ContentRegionAvail().X)
@@ -225,9 +319,16 @@ func (pv *StateMachinePreview) drawList() {
 		pv.updateShownFiles()
 	}
 
-	imgui.Text("Files")
+	if pv.displayMode == AnimationSelector {
+		pv.drawSelectAllForExportCheckbox()
+	} else {
+		imgui.Text("Files")
+	}
 	if imgui.BeginListBoxV("##Files Preview", imgui.NewVec2(-1.0, -1.0)) {
 		for _, id := range pv.shownFiles {
+			if pv.displayMode == AnimationSelector {
+				pv.drawExportSelectCheckbox(id)
+			}
 			isSelected := id == pv.selection
 			if imgui.SelectableBoolV(pv.lookupHash(id), isSelected, imgui.SelectableFlagsSelectOnNav, imgui.NewVec2(0.0, 0.0)) {
 				pv.selection = id
@@ -302,6 +403,7 @@ func (pv *StateMachinePreview) Clear() {
 	pv.StateMachine = nil
 	pv.allFiles = make([]stingray.Hash, 0)
 	pv.shownFiles = make([]stingray.Hash, 0)
+	pv.exportFiles = make(map[stingray.Hash]struct{})
 	pv.availableEvents = make([]stingray.ThinHash, 0)
 	pv.selection = stingray.Hash{}
 }
@@ -319,6 +421,11 @@ func (pv *StateMachinePreview) Load(data *state_machine.StateMachine, name sting
 		}
 	}
 	pv.allFiles = slices.Compact(slices.SortedFunc(slices.Values(pv.allFiles), stingray.Hash.Cmp))
+	if pv.exportAll {
+		for _, path := range pv.allFiles {
+			pv.exportFiles[path] = struct{}{}
+		}
+	}
 	pv.updateShownFiles()
 }
 

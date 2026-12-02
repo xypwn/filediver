@@ -25,6 +25,8 @@ type Tag struct {
 	Options []string
 	// Truncate options after 5 values
 	Truncate bool
+	// Hidden config (for internal use)
+	Hidden bool
 	// Default values in order of priority (highest first)
 	// (type-checked), or nil
 	Default []any
@@ -255,6 +257,11 @@ func parseTag(
 				return nil, fmt.Errorf("duplicate %v field", strconv.Quote(key))
 			}
 			res.Truncate = true
+		case "hidden":
+			if res.Hidden != false {
+				return nil, fmt.Errorf("duplicate %v field", strconv.Quote(key))
+			}
+			res.Hidden = true
 		case "default":
 			if res.Default != nil {
 				return nil, fmt.Errorf("duplicate %v field", strconv.Quote(key))
