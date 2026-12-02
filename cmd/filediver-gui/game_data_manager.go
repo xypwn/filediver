@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"runtime"
 	"slices"
 	"strings"
@@ -270,12 +269,6 @@ func (gd *GameDataLoad) loadGameData(ctx context.Context, gameDir string, cacheD
 		}
 	}
 
-	// TODO: Deduplicate this segment with CLI
-	versionForCache := version
-	if value := os.Getenv("FILEDIVER_CACHE_GEN"); value != "" {
-		versionForCache = "DEV-CACHEGEN::" + value
-	}
-
 	a, err := app.OpenGameDir(ctx, gameDir, hashes.ParseHashes(hashes.Hashes), hashes.ParseHashes(hashes.ThinHashes), stingray_strings.LanguageFriendlyNameToHash["English (US)"], func(task string, curr, total int) {
 		gd.Lock()
 		gd.ProgressTask = task
@@ -285,7 +278,7 @@ func (gd *GameDataLoad) loadGameData(ctx context.Context, gameDir string, cacheD
 			gd.Progress = float32(curr+1) / float32(total)
 		}
 		gd.Unlock()
-	}, versionForCache != "", cacheDir, versionForCache)
+	}, true, cacheDir)
 	if err != nil {
 		gd.Lock()
 		gd.Err = err

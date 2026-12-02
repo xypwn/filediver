@@ -1781,8 +1781,6 @@ func main() {
  - use 'go run -ldflags "-X main.version=v0.0.0" ./cmd/filediver-gui' (replace v0.0.0 with a real version)
  - set FILEDIVER_BLENDER_IMPORTER_COMMAND to a custom command (e.g. uv run scripts/hd2_accurate_blender_importer.py)`)
 		}
-		fmt.Println(`To use the cache:
- - Set FILEDIVER_CACHE_GEN to some value that corresponds to the current version of cache data structures. ALWAYS change this whenever you change a cache data structure to make sure the program doesn't load garbage from the cache.`)
 	}
 
 	clipboardOk := clipboard.Init() == nil

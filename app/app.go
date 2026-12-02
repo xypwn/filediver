@@ -366,7 +366,7 @@ func OpenGameDir(
 	// If useCache, cacheDir is used as the directory for the
 	// cache key and cache data files.
 	// cacheFilediverVersion is must be the current filediver version.
-	useCache bool, cacheDir, cacheFilediverVersion string,
+	useCache bool, cacheDir string,
 ) (*App, error) {
 
 	var cacheKey CacheKey
@@ -374,7 +374,7 @@ func OpenGameDir(
 	if useCache {
 		onProgress("reading cache", 0, 0)
 		var err error
-		cacheKey, cacheData, err = readCache(gameDir, cacheDir, cacheFilediverVersion)
+		cacheKey, cacheData, err = readCache(gameDir, cacheDir)
 		if err != nil {
 			return nil, err
 		}

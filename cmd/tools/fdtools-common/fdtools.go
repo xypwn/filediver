@@ -75,7 +75,7 @@ func Init(argp *argparse.Parser) (prt app.Printer, a *app.App) {
 		},
 		// TODO: Maybe we can use the cache here, but this does cause some issues with
 		// proper (in)validation and I'm not gonna deal with that at this moment.
-		false, "", "",
+		false, "",
 	)
 	if err != nil {
 		prt.Fatalf("Error opening game dir: %v", err)

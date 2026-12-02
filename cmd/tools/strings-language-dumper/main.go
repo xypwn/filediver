@@ -39,7 +39,7 @@ func main() {
 			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
 		}
 		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
-	}, false, "", "")
+	}, false, "")
 	if err != nil {
 		prt.Fatalf("Error opening game dir: %v", err)
 	}

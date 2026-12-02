@@ -79,7 +79,7 @@ func main() {
 			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
 		}
 		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
-	}, false, "", "")
+	}, false, "")
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			prt.NoStatus()

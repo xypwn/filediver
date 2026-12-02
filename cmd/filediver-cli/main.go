@@ -203,18 +203,12 @@ Options:`)
 	prt.Infof("Filediver %s", PrettyVersion())
 
 	// TODO: Deduplicate this section with filediver-gui.
-	versionForCache := version
-	if value := os.Getenv("FILEDIVER_CACHE_GEN"); value != "" {
-		versionForCache = "DEV-CACHEGEN::" + value
-	}
 	if version == "" || version == "v0.0.0" {
 		fmt.Println("== Development Version Detected ==")
 		if os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND") == "" {
 			fmt.Println(`To use blender importer:
  - set FILEDIVER_BLENDER_IMPORTER_COMMAND to a custom command (e.g. uv run scripts/hd2_accurate_blender_importer.py)`)
 		}
-		fmt.Println(`To use the cache:
- - Set FILEDIVER_CACHE_GEN to some value that corresponds to the current version of cache data structures. ALWAYS change this whenever you change a cache data structure to make sure the program doesn't load garbage from the cache.`)
 	}
 
 	runner := exec.NewRunner()
@@ -316,7 +310,7 @@ Options:`)
 			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
 		}
 		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
-	}, versionForCache != "", filepath.Join(dataHome, "cache"), versionForCache)
+	}, true, filepath.Join(dataHome, "cache"))
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			prt.NoStatus()
