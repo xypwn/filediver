@@ -297,6 +297,7 @@ type AnimationPreview struct {
 
 	// Plot options
 	play         bool
+	loop         bool
 	reloaded     bool
 	rootMotion   bool
 	restPose     bool
@@ -367,6 +368,7 @@ func NewAnimationPreview(lookupHash func(stingray.Hash) string, lookupThinHash f
 		boneMatrices:   boneMatrices,
 		speed:          1.0,
 		displayMode:    mode,
+		loop:           true,
 	}
 }
 
@@ -424,7 +426,11 @@ func (a *AnimationPreview) LoadSkeleton(info *unit.Info, boneMap map[stingray.Th
 func (a *AnimationPreview) Update() {
 	if a.play {
 		a.sampleTime += imgui.CurrentIO().DeltaTime() * a.speed
-		a.sampleTime = float32(math.Mod(float64(a.sampleTime), float64(max(a.duration, 0.001))))
+		if a.loop {
+			a.sampleTime = float32(math.Mod(float64(a.sampleTime), float64(max(a.duration, 0.001))))
+		} else {
+			a.sampleTime = min(a.sampleTime, a.duration)
+		}
 	}
 }
 
@@ -472,7 +478,7 @@ func (a *AnimationPreview) Load(info *animation.Animation, name stingray.FileID)
 	a.resetMatrices()
 	a.duration = info.Header.AnimationLength
 	a.reloaded = true
-	if math.IsNaN(float64(a.sampleTime)) {
+	if math.IsNaN(float64(a.sampleTime)) || !a.loop {
 		a.sampleTime = 0.0
 	}
 	a.additive = false
@@ -898,5 +904,7 @@ func (a *AnimationPreview) Draw(name string) {
 			imgui.Text("Allows the animation to move the root bone,\ncausing the model to move in 3D space.\nDisabling this makes walk cycles easier to preview.")
 			imgui.EndTooltip()
 		}
+		imgui.SameLine()
+		imgui.Checkbox("Loop", &a.loop)
 	}
 }
