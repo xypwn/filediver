@@ -51,7 +51,7 @@ type DataDir struct {
 	DSAA                 *DSAA
 	ArchiveDSAAIndices   map[Hash][NumDataType]int
 	Bundles              []NXABundleInfo
-	SingleArchiveBundles map[Hash][NumDataType]*DSARStructure // single-archive DSAR bundles that are non-NXA, e.g. localized audio
+	SingleArchiveBundles map[Hash][NumDataType]DSARStructure // single-archive DSAR bundles that are non-NXA, e.g. localized audio
 	// === END                      === //
 }
 

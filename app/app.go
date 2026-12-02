@@ -359,11 +359,41 @@ func LoadEntityVariableMappings(dataDir *stingray.DataDir) (entityVarMapping sha
 }
 
 // Open game dir and read metadata.
-func OpenGameDir(ctx context.Context, gameDir string, hashStrings []string, thinhashes []string, language stingray.ThinHash, onProgress func(curr, total int)) (*App, error) {
-	dataDir, err := stingray.OpenDataDir(ctx, filepath.Join(gameDir, "data"), onProgress)
-	if err != nil {
-		return nil, err
+func OpenGameDir(
+	ctx context.Context, gameDir string,
+	hashStrings []string, thinhashes []string,
+	language stingray.ThinHash, onProgress func(task string, curr, total int),
+	// If useCache, cacheDir is used as the directory for the
+	// cache key and cache data files.
+	// cacheFilediverVersion is must be the current filediver version.
+	useCache bool, cacheDir string,
+) (*App, error) {
+
+	var cacheKey CacheKey
+	var cacheData CacheData
+	if useCache {
+		onProgress("reading cache", 0, 0)
+		var err error
+		cacheKey, cacheData, err = readCache(gameDir, cacheDir)
+		if err != nil {
+			return nil, err
+		}
 	}
+
+	var dataDir *stingray.DataDir
+	if cacheData.Valid {
+		dataDir = cacheData.DataDir
+	} else {
+		var err error
+		dataDir, err = stingray.OpenDataDir(ctx, filepath.Join(gameDir, "data"), func(curr, total int) {
+			onProgress("reading data folder", curr, total)
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	onProgress("processing data", 0, 0)
 
 	hashesMap := make(map[stingray.Hash]string)
 	for _, h := range hashStrings {
@@ -412,9 +442,15 @@ func OpenGameDir(ctx context.Context, gameDir string, hashStrings []string, thin
 		return nil, fmt.Errorf("error loading armor set definitions: %v", err)
 	}
 
-	skinOverrideGroups, err := LoadSkinOverrides(dataDir, mapping)
-	if err != nil {
-		return nil, fmt.Errorf("error loading skin overrides: %v", err)
+	var skinOverrideGroups []datalib.UnitSkinOverrideGroup
+	if cacheData.Valid {
+		skinOverrideGroups = cacheData.SkinOverrideGroups
+	} else {
+		var err error
+		skinOverrideGroups, err = LoadSkinOverrides(dataDir, mapping)
+		if err != nil {
+			return nil, fmt.Errorf("error loading skin overrides: %v", err)
+		}
 	}
 
 	weaponPaintSchemes, err := LoadPaintSchemes(dataDir, mapping)
@@ -469,6 +505,26 @@ func OpenGameDir(ctx context.Context, gameDir string, hashStrings []string, thin
 
 	var assetOverrides map[stingray.FileID]stingray.FileID
 
+	var metadata map[stingray.FileID]FileMetadata
+	if cacheData.Valid {
+		metadata = cacheData.Metadata
+	} else {
+		metadata = getFileMetadata(dataDir)
+	}
+
+	if useCache && !cacheData.Valid {
+		onProgress("writing cache", 0, 0)
+		if err := writeCache(cacheDir, cacheKey, CacheData{
+			Valid:              true,
+			Metadata:           metadata,
+			DataDir:            dataDir,
+			SkinOverrideGroups: skinOverrideGroups,
+		}); err != nil {
+			return nil, err
+		}
+		onProgress("done", 0, 0)
+	}
+
 	return &App{
 		Hashes:             hashesMap,
 		ThinHashes:         thinHashesMap,
@@ -485,7 +541,7 @@ func OpenGameDir(ctx context.Context, gameDir string, hashStrings []string, thin
 		DataDir:            dataDir,
 		Language:           language,
 		LanguageMap:        mapping,
-		Metadata:           getFileMetadata(dataDir),
+		Metadata:           metadata,
 		GameBuildInfo:      buildInfo,
 	}, nil
 }

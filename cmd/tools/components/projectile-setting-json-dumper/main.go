@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -12,6 +13,7 @@ import (
 	"github.com/xypwn/filediver/cmd/tools/components/projectile-setting-json-dumper/dumper"
 	"github.com/xypwn/filediver/hashes"
 	stingray_strings "github.com/xypwn/filediver/stingray/strings"
+	"github.com/xypwn/filediver/util"
 )
 
 func main() {
@@ -36,9 +38,13 @@ func main() {
 	knownHashes := hashes.ParseHashes(hashes.Hashes)
 	knownThinHashes := hashes.ParseHashes(hashes.ThinHashes)
 
-	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray_strings.LanguageFriendlyNameToHash["English (US)"], func(curr int, total int) {
-		prt.Statusf("Opening game directory %.0f%%", float64(curr)/float64(total)*100)
-	})
+	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray_strings.LanguageFriendlyNameToHash["English (US)"], func(task string, curr int, total int) {
+		suffix := "..."
+		if total != 0 {
+			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
+		}
+		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
+	}, false, "")
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			prt.NoStatus()

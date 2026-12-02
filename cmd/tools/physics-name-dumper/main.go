@@ -17,6 +17,7 @@ import (
 	"github.com/xypwn/filediver/hashes"
 	"github.com/xypwn/filediver/stingray"
 	"github.com/xypwn/filediver/stingray/physics"
+	"github.com/xypwn/filediver/util"
 )
 
 func dumpPhysicsNames(a *app.App, fileID stingray.FileID, withHashes bool) error {
@@ -72,9 +73,13 @@ func main() {
 	knownHashes := hashes.ParseHashes(hashes.Hashes)
 	knownThinHashes := hashes.ParseHashes(hashes.ThinHashes)
 
-	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray.ThinHash{}, func(curr int, total int) {
-		prt.Statusf("Opening game directory %.0f%%", float64(curr)/float64(total)*100)
-	})
+	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray.ThinHash{}, func(task string, curr int, total int) {
+		suffix := "..."
+		if total != 0 {
+			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
+		}
+		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
+	}, false, "")
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			prt.NoStatus()

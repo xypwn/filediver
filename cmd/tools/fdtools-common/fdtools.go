@@ -3,6 +3,7 @@ package fdtools
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/hellflame/argparse"
@@ -10,6 +11,7 @@ import (
 	"github.com/xypwn/filediver/app"
 	"github.com/xypwn/filediver/hashes"
 	stingray_strings "github.com/xypwn/filediver/stingray/strings"
+	"github.com/xypwn/filediver/util"
 )
 
 // Initializes the tool with a printer and app with game files and
@@ -63,9 +65,18 @@ func Init(argp *argparse.Parser) (prt app.Printer, a *app.App) {
 	ctx := context.Background() // no need to exit cleanly since we're only reading
 	knownHashes := hashes.ParseHashes(hashes.Hashes)
 	knownThinHashes := hashes.ParseHashes(hashes.ThinHashes)
-	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray_strings.LanguageFriendlyNameToHash[*optLanguage], func(curr, total int) {
-		prt.Statusf("Reading metadata %.0f%%", float64(curr)/float64(total)*100)
-	})
+	a, err := app.OpenGameDir(ctx, gameDir, knownHashes, knownThinHashes, stingray_strings.LanguageFriendlyNameToHash[*optLanguage],
+		func(task string, curr, total int) {
+			suffix := "..."
+			if total != 0 {
+				suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
+			}
+			prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
+		},
+		// TODO: Maybe we can use the cache here, but this does cause some issues with
+		// proper (in)validation and I'm not gonna deal with that at this moment.
+		false, "",
+	)
 	if err != nil {
 		prt.Fatalf("Error opening game dir: %v", err)
 	}

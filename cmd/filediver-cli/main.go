@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"reflect"
 	"runtime/pprof"
 	"slices"
@@ -21,6 +22,7 @@ import (
 
 	//"github.com/davecgh/go-spew/spew"
 
+	"github.com/adrg/xdg"
 	"github.com/hellflame/argparse"
 	"github.com/jwalton/go-supportscolor"
 	"github.com/mattn/go-shellwords"
@@ -40,6 +42,7 @@ import (
 	"github.com/xypwn/filediver/stingray/state_machine"
 	stingray_strings "github.com/xypwn/filediver/stingray/strings"
 	"github.com/xypwn/filediver/stingray/unit"
+	"github.com/xypwn/filediver/util"
 )
 
 // Aliases available in -T option.
@@ -197,6 +200,17 @@ Options:`)
 		defer pprof.StopCPUProfile()
 	}
 
+	prt.Infof("Filediver %s", PrettyVersion())
+
+	// TODO: Deduplicate this section with filediver-gui.
+	if version == "" || version == "v0.0.0" {
+		fmt.Println("== Development Version Detected ==")
+		if os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND") == "" {
+			fmt.Println(`To use blender importer:
+ - set FILEDIVER_BLENDER_IMPORTER_COMMAND to a custom command (e.g. uv run scripts/hd2_accurate_blender_importer.py)`)
+		}
+	}
+
 	runner := exec.NewRunner()
 	if ok := runner.Add("ffmpeg", "-y", "-hide_banner", "-loglevel", "error"); !ok {
 		if cfg.Video.Format != "bik" && cfg.Video.Format != "raw" {
@@ -246,19 +260,22 @@ Options:`)
 		}
 	}
 
+	dataHome := filepath.Join(xdg.DataHome, "filediver-cli")
+	prt.Infof("Data home (cache etc.): %q", dataHome)
+
 	var gamedir string
 	if cfg.Gamedir == "<auto-detect>" {
 		var err error
 		gamedir, err = app.DetectGameDir()
 		if err == nil {
-			prt.Infof("Using game found at: \"%v\"", gamedir)
+			prt.Infof("Using game found at: %q", gamedir)
 		} else {
 			prt.Errorf("Helldivers 2 Steam installation path not found: %v", err)
 			prt.Fatalf("Unable to detect game install directory. Please specify the game directory manually using the '-g' option.")
 		}
 	} else {
 		gamedir = cfg.Gamedir
-		prt.Infof("Game directory: \"%v\"", gamedir)
+		prt.Infof("Game directory: %q", gamedir)
 	}
 
 	var knownHashes []string
@@ -287,9 +304,13 @@ Options:`)
 		cancel()
 	}()
 
-	a, err := app.OpenGameDir(ctx, gamedir, knownHashes, knownThinHashes, stingray_strings.LanguageFriendlyNameToHash[*optStringsLanguage], func(curr, total int) {
-		prt.Statusf("Reading metadata %.0f%%", float64(curr)/float64(total)*100)
-	})
+	a, err := app.OpenGameDir(ctx, gamedir, knownHashes, knownThinHashes, stingray_strings.LanguageFriendlyNameToHash[*optStringsLanguage], func(task string, curr, total int) {
+		suffix := "..."
+		if total != 0 {
+			suffix = fmt.Sprintf(" %.0f%%", float64(curr)/float64(total)*100)
+		}
+		prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
+	}, true, filepath.Join(dataHome, "cache"))
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			prt.NoStatus()

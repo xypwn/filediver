@@ -16,6 +16,7 @@ import (
 	"github.com/walles/moor/v2/pkg/moor"
 	"github.com/xypwn/filediver/app/appconfig"
 	"github.com/xypwn/filediver/config"
+	"github.com/xypwn/filediver/util"
 )
 
 func cliShowHelp(argp *argparse.Parser, noPager bool) error {
@@ -70,7 +71,7 @@ func cliHandleArgs(configStruct any, addExtraArgs func(argp *argparse.Parser)) (
 		}
 		argpCfg.EpiLog += "Use --help-all to show all options, including advanced options."
 	}
-	argp = argparse.NewParser("filediver", "Helldivers 2 game asset extractor. https://github.com/xypwn/filediver", argpCfg)
+	argp = argparse.NewParser("filediver", "Helldivers 2 game asset extractor. https://github.com/xypwn/filediver. "+util.PrettyTitleCase(PrettyVersion())+".", argpCfg)
 	argp.Flag("h", "help", &argparse.Option{Help: "show help page"})
 	argp.Flag("", "help-all", &argparse.Option{Help: "show help including advanced options"})
 	argp.Flag("P", "no-pager", &argparse.Option{Help: "disable paging for --help/--help-all (just print the help text)"})
