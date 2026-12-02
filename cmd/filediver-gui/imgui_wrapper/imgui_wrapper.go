@@ -137,7 +137,7 @@ type State struct {
 	GUIScale              float32
 	LoadCJKFonts          bool
 	DarkWindowDecorations bool
-	// WindowShouldClose app on next frame.
+	// Close app on next frame.
 	WindowShouldClose bool
 
 	glfwWindow                *C.GLFWwindow

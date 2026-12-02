@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/adrg/xdg"
@@ -115,7 +116,9 @@ var selfUpdateTask tasks.TaskFunc = tasks.Pipeline(
 		if err := hideFile(oldPath); err != nil {
 			return nil, err
 		}
-		return nil, nil
+		return map[string]any{
+			"exe": exePath,
+		}, nil
 	},
 )
 
@@ -326,7 +329,16 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 	if err := func() error {
 		oldExePtrPath := filepath.Join(a.downloadsDir, "old_executable")
 		if oldExe, err := os.ReadFile(oldExePtrPath); err == nil {
-			if err := os.Remove(string(oldExe)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			var err error
+			for range 5 {
+				err = os.Remove(string(oldExe))
+				if err == nil || errors.Is(err, os.ErrNotExist) {
+					err = nil
+					break
+				}
+				time.Sleep(500 * time.Millisecond)
+			}
+			if err != nil {
 				return err
 			}
 			if err := os.Remove(oldExePtrPath); err != nil {
@@ -1374,11 +1386,19 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 		imgui.PushTextWrapPos()
 		imgui.TextUnformatted("Update completed.")
 		imgui.TextUnformatted("Restart Filediver for the changes to take effect.")
-		if imgui.ButtonV("Close Filediver", imutils.SVec2(200, 0)) {
-			state.WindowShouldClose = true
+		if imgui.ButtonV("Self-Restart Now", imutils.SVec2(150, 0)) {
+			autoUpdateSt := a.autoUpdateEx.Poll()
+			if autoUpdateSt.Done {
+				newExePath := autoUpdateSt.Res["exe"].(string)
+				if err := execDetached(newExePath); err == nil {
+					state.WindowShouldClose = true
+				} else {
+					a.showErrorPopup(err)
+				}
+			}
 		}
 		imgui.SameLine()
-		if imgui.ButtonV("Dismiss", imutils.SVec2(200, 0)) {
+		if imgui.ButtonV("Restart Later", imutils.SVec2(150, 0)) {
 			close()
 		}
 		imgui.PopTextWrapPos()
@@ -1405,7 +1425,6 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 							a.popupManager.Open["Restart for update to take effect"] = true
 							a.popupManager.Open["Check for updates"] = false
 						}
-						a.autoUpdateEx.Cancel()
 					}
 					if imgui.ButtonV(fnt.I.Download+" Self-Update", imutils.SVec2(250, 0)) {
 						a.autoUpdateEx = selfUpdateTask.Go(a.ctx, map[string]any{
