@@ -416,7 +416,7 @@ func (a *guiApp) onPreDraw(state *imgui_wrapper.State) error {
 		}
 		var err error
 		a.preview, err = previews.NewAutoPreview(
-			a.otoCtx, a.audioSampleRate,
+			a.otoCtx, &a.extractorConfig, a.audioSampleRate,
 			a.gameData.Hashes,
 			a.gameData.ThinHashes,
 			func(allowOverride bool) func(id stingray.FileID, typ stingray.DataType) (data []byte, exists bool, err error) {
