@@ -378,7 +378,7 @@ func (pv *UnitPreviewState) UpdateAssetOverrides(entityInfo *entity.Entity) {
 	}
 }
 
-var objectRegex = regexp.MustCompile(`^(g_)?(\w*?)_?(cull|shadow|rubble|rubble_shadow|debris|shadowmesh|c)?_?(\d*)?_?(LOD\d|lod\d)?$`)
+var objectRegex = regexp.MustCompile(`^(g_)?(\w*?)_?(cull|shadow|rubble|rubble_shadow|debris|shadowmesh|c)?_?(\d*)?_?(LOD\d|lod\d|simple)?(_backpack|_partial)?$`)
 
 // These hashes aren't actually known, so I'm shimming them so previews work
 var vistaMeshes = map[stingray.ThinHash]string{
@@ -394,7 +394,7 @@ var vistaMeshes = map[stingray.ThinHash]string{
 	{Value: 0x4101fd70}: "g_slice_nnw",
 }
 
-func (pv *UnitPreviewState) loadMeshes(meshInfos []unit.MeshInfo, meshLayouts []unit.MeshLayout, skeletonMaps []unit.SkeletonMap, bones []unit.Bone, gpuData []byte) (map[string]unit.Mesh, map[string]bool, error) {
+func (pv *UnitPreviewState) loadMeshes(info *unit.Info, meshInfos []unit.MeshInfo, meshLayouts []unit.MeshLayout, gpuData []byte) (map[string]unit.Mesh, map[string]bool, error) {
 	minLods := make(map[string]int)
 	objects := make(map[string]map[string]int)
 	for idx, info := range meshInfos {
@@ -478,7 +478,7 @@ func (pv *UnitPreviewState) loadMeshes(meshInfos []unit.MeshInfo, meshLayouts []
 	meshes := make(map[string]unit.Mesh)
 	{
 		var err error
-		meshMap, err := unit.LoadMeshes(bytes.NewReader(gpuData), meshInfos, meshLayouts, skeletonMaps, bones, pv.boneMap, meshesToLoad)
+		meshMap, err := unit.LoadMeshes(bytes.NewReader(gpuData), info, meshInfos, meshLayouts, pv.boneMap, meshesToLoad)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1126,9 +1126,8 @@ func (pv *UnitPreviewState) loadUnit(fileID stingray.FileID, mainData, gpuData [
 	if pv.enableAnimation {
 		if pv.boneMap == nil && info.BonesHash.Value != 0x0 {
 			pv.loadBones(info.BonesHash)
+			pv.animation.LoadSkeleton(info, pv.boneMap)
 		}
-
-		pv.animation.LoadSkeleton(fileID.Name, info, pv.boneMap)
 
 		if pv.stateMachine.StateMachine == nil && info.StateMachine.Value != 0x0 {
 			pv.loadStateMachine(info.StateMachine)
@@ -1158,7 +1157,7 @@ func (pv *UnitPreviewState) loadUnit(fileID stingray.FileID, mainData, gpuData [
 	var meshes map[string]unit.Mesh
 	var defaultShown map[string]bool
 	if len(info.MeshInfos) > 0 && info.GeometryGroup.Value == 0x0 {
-		meshes, defaultShown, err = pv.loadMeshes(info.MeshInfos, info.MeshLayouts, info.SkeletonMaps, info.Bones, gpuData)
+		meshes, defaultShown, err = pv.loadMeshes(info, info.MeshInfos, info.MeshLayouts, gpuData)
 		if err != nil {
 			return err
 		}
@@ -1226,7 +1225,7 @@ func (pv *UnitPreviewState) loadUnit(fileID stingray.FileID, mainData, gpuData [
 		} else if err != nil {
 			return fmt.Errorf("failed to load %v.geometry_group gpu data: %v", info.GeometryGroup.String(), err)
 		}
-		meshes, defaultShown, err = pv.loadMeshes(meshInfos, geoGroup.MeshLayouts, info.SkeletonMaps, info.Bones, geoGPU)
+		meshes, defaultShown, err = pv.loadMeshes(info, meshInfos, geoGroup.MeshLayouts, geoGPU)
 		if err != nil {
 			return err
 		}
@@ -2147,7 +2146,7 @@ func (pv *UnitPreviewState) loadArmorSet(armorSets []datalib.ArmorSet) {
 	data, _, _ := pv.getResource(avatarUnit, stingray.DataMain)
 	info, _ := unit.LoadInfo(bytes.NewReader(data))
 	avatarStateMachine := info.StateMachine
-	pv.animation.LoadSkeleton(avatarHash, info, pv.boneMap)
+	pv.animation.LoadSkeleton(info, pv.boneMap)
 	pv.loadStateMachine(avatarStateMachine)
 	pv.enableAnimation = true
 

@@ -67,7 +67,7 @@ func AddSkeleton(ctx *extractor.Context, doc *gltf.Document, unitInfo *unit.Info
 	gltfConversionMatrix := mgl32.HomogRotate3DX(mgl32.DegToRad(-90.0)).Mul4(mgl32.HomogRotate3DZ(mgl32.DegToRad(0)))
 	for i := range matrices {
 		jtm := unitInfo.JointTransformMatrices[i]
-		bindMatrix := mgl32.Mat4FromRows(jtm[0], jtm[1], jtm[2], jtm[3]).Transpose()
+		bindMatrix := mgl32.Mat4FromCols(jtm[0], jtm[1], jtm[2], jtm[3])
 		bindMatrix = gltfConversionMatrix.Mul4(bindMatrix)
 		row0, row1, row2, row3 := bindMatrix.Inv().Rows()
 		if row0.LenSqr() == 0 && row1.LenSqr() == 0 && row2.LenSqr() == 0 && row3.LenSqr() == 0 {

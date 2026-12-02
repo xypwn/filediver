@@ -288,7 +288,7 @@ type AnimationPreview struct {
 	additive      bool
 	animationName stingray.Hash
 
-	skeleton     map[stingray.Hash][]Bone
+	skeleton     []Bone
 	boneMatrices []mgl32.Mat4
 
 	lookupHash     func(stingray.Hash) string
@@ -314,9 +314,7 @@ func (a *AnimationPreview) resetMatrices() {
 
 func (a *AnimationPreview) updateBone(hash stingray.Hash, skeletonIdx, bone int32) {
 	if bone == -1 {
-		skeleton := a.skeleton[hash]
-		skeleton[skeletonIdx].LocalTransform = mgl32.Ident4()
-		a.skeleton[hash] = skeleton
+		a.skeleton[skeletonIdx].LocalTransform = mgl32.Ident4()
 		return
 	}
 	translation := mgl32.Vec3{0.0, 0.0, 0.0}
@@ -333,17 +331,15 @@ func (a *AnimationPreview) updateBone(hash stingray.Hash, skeletonIdx, bone int3
 		rotation = channel.Sample(a.sampleTime)
 	}
 
-	skeleton := a.skeleton[hash]
 	if a.additive {
-		skeleton[skeletonIdx].LocalTransform = mgl32.Translate3D(
-			translation.Add(skeleton[skeletonIdx].Transform.Translation).Elem(),
+		a.skeleton[skeletonIdx].LocalTransform = mgl32.Translate3D(
+			translation.Add(a.skeleton[skeletonIdx].Transform.Translation).Elem(),
 		).Mul4(
-			skeleton[skeletonIdx].Transform.Rotation.Mat4().Mul4(rotation.Mat4()),
+			a.skeleton[skeletonIdx].Transform.Rotation.Mat4().Mul4(rotation.Mat4()),
 		).Mul4(mgl32.Scale3D(scale.Elem()))
 	} else {
-		skeleton[skeletonIdx].LocalTransform = mgl32.Translate3D(translation.Elem()).Mul4(rotation.Mat4()).Mul4(mgl32.Scale3D(scale.Elem()))
+		a.skeleton[skeletonIdx].LocalTransform = mgl32.Translate3D(translation.Elem()).Mul4(rotation.Mat4()).Mul4(mgl32.Scale3D(scale.Elem()))
 	}
-	a.skeleton[hash] = skeleton
 }
 
 func (a *AnimationPreview) getBoneName(idx uint32) string {
@@ -404,10 +400,7 @@ func (a *AnimationPreview) Clear() {
 	a.resetMatrices()
 }
 
-func (a *AnimationPreview) LoadSkeleton(hash stingray.Hash, info *unit.Info, boneMap map[stingray.ThinHash]uint8) {
-	if a.skeleton == nil {
-		a.skeleton = make(map[stingray.Hash][]Bone)
-	}
+func (a *AnimationPreview) LoadSkeleton(info *unit.Info, boneMap map[stingray.ThinHash]uint8) {
 	remapped := make([]Bone, len(info.Bones))
 	a.names = make(map[uint32]stingray.ThinHash)
 	for i := range remapped {
@@ -420,11 +413,12 @@ func (a *AnimationPreview) LoadSkeleton(hash stingray.Hash, info *unit.Info, bon
 			remapped[i].TargetIndex = int(idx)
 			a.names[uint32(remapped[i].TargetIndex)] = remapped[i].NameHash
 		} else {
+			a.names[uint32(remapped[i].Index)] = remapped[i].NameHash
 			remapped[i].TargetIndex = -1
 		}
 		fmt.Printf("%v (%v):\ntarget %v\n%v\n %v\n\n", a.lookupThinHash(remapped[i].Bone.NameHash), i, remapped[i].TargetIndex, remapped[i].Matrix, remapped[i].Children)
 	}
-	a.skeleton[hash] = remapped
+	a.skeleton = remapped
 }
 
 func (a *AnimationPreview) Update() {
@@ -442,17 +436,16 @@ func (a *AnimationPreview) Sample(hash stingray.Hash, offset mgl32.Mat4) []mgl32
 		}
 		return toReturn
 	}
-	for idx, bone := range a.skeleton[hash] {
+	for idx, bone := range a.skeleton {
 		a.updateBone(hash, int32(idx), int32(bone.TargetIndex))
 	}
 
 	var recurse func(int, mgl32.Mat4)
 	recurse = func(idx int, parentTransform mgl32.Mat4) {
-		skeleton := a.skeleton[hash]
-		if idx >= len(skeleton) {
+		if idx >= len(a.skeleton) {
 			return
 		}
-		curr := skeleton[idx]
+		curr := a.skeleton[idx]
 		globalTransform := parentTransform.Mul4(curr.LocalTransform)
 		boneMatrix := globalTransform.Mul4(curr.Matrix.Inv().Mul4(offset))
 		if curr.TargetIndex != -1 {

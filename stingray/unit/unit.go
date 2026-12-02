@@ -595,7 +595,7 @@ type Info struct {
 	MeshLayouts            []MeshLayout
 }
 
-func loadMesh(gpuR io.ReadSeeker, info MeshInfo, layout MeshLayout, skeletonMap *SkeletonMap, bones []Bone, boneMap map[stingray.ThinHash]uint8) (Mesh, error) {
+func loadMesh(gpuR io.ReadSeeker, unitInfo *Info, info MeshInfo, layout MeshLayout, boneMap map[stingray.ThinHash]uint8) (Mesh, error) {
 	var mesh Mesh
 	var uvCoordLayers uint32 = 1
 	var boneIdxLayers uint32 = 1
@@ -620,8 +620,42 @@ func loadMesh(gpuR io.ReadSeeker, info MeshInfo, layout MeshLayout, skeletonMap 
 	vertexOffsets := make([]uint32, 0)
 	totalVertices := 0
 	totalIndices := 0
-	for _, group := range info.Groups {
-		totalVertices += int(group.NumVertices)
+	indexStride := layout.IndicesSize / layout.NumIndices
+	actualGroupVertexCount := make([]uint32, len(info.Groups))
+	for grp, group := range info.Groups {
+		offset := layout.IndexOffset +
+			group.IndexOffset*indexStride
+		if _, err := gpuR.Seek(int64(offset), io.SeekStart); err != nil {
+			return Mesh{}, err
+		}
+		for i := uint32(0); i < group.NumIndices; i++ {
+			var val uint32
+			switch indexStride {
+			case 4:
+				if err := binary.Read(gpuR, binary.LittleEndian, &val); err != nil {
+					return Mesh{}, err
+				}
+			case 2:
+				var tmp uint16
+				if err := binary.Read(gpuR, binary.LittleEndian, &tmp); err != nil {
+					return Mesh{}, err
+				}
+				val = uint32(tmp)
+			default:
+				return Mesh{}, fmt.Errorf("unknown index stride: %v", indexStride)
+			}
+			actualGroupVertexCount[grp] = max(actualGroupVertexCount[grp], val)
+		}
+	}
+	for grp, group := range info.Groups {
+		// Because stingray hates actually telling us how many vertices are in a group
+		if actualGroupVertexCount[grp] < group.VertexOffset+group.NumVertices {
+			totalVertices += int(group.NumVertices)
+			actualGroupVertexCount[grp] = group.NumVertices
+		} else {
+			actualGroupVertexCount[grp] += 1
+			totalVertices += int(actualGroupVertexCount[grp])
+		}
 		totalIndices += int(group.NumIndices)
 	}
 	mesh.Positions = make([][3]float32, 0, totalVertices)
@@ -634,6 +668,8 @@ func loadMesh(gpuR io.ReadSeeker, info MeshInfo, layout MeshLayout, skeletonMap 
 		mesh.Colors[layer] = make([][4]uint8, 0, totalVertices)
 	}
 	mesh.Normals = make([][3]float32, 0, totalVertices)
+	mesh.Tangents = make([][4]float32, 0, totalVertices)
+	mesh.Bitangents = make([][3]float32, 0, totalVertices)
 	mesh.BoneIndices = make([][][4]uint8, boneIdxLayers)
 	for layer := 0; layer < int(boneIdxLayers); layer++ {
 		mesh.BoneIndices[layer] = make([][4]uint8, 0, totalVertices)
@@ -641,7 +677,7 @@ func loadMesh(gpuR io.ReadSeeker, info MeshInfo, layout MeshLayout, skeletonMap 
 	mesh.BoneWeights = make([][4]float32, 0, totalVertices)
 	for groupIdx, group := range info.Groups {
 		vertexOffsets = append(vertexOffsets, uint32(len(mesh.Positions)))
-		for i := uint32(0); i < group.NumVertices; i++ {
+		for i := range actualGroupVertexCount[groupIdx] {
 			offset := layout.VertexOffset + (group.VertexOffset+i)*layout.VertexStride
 			if _, err := gpuR.Seek(int64(offset), io.SeekStart); err != nil {
 				return Mesh{}, err
@@ -781,7 +817,11 @@ func loadMesh(gpuR io.ReadSeeker, info MeshInfo, layout MeshLayout, skeletonMap 
 					}
 					// Remap the bone indices
 					for valIdx, value := range val {
-						if skeletonMap == nil || groupIdx >= len(skeletonMap.RemapList) {
+						if int(info.Header.SkeletonMapIdx) >= len(unitInfo.SkeletonMaps) {
+							break
+						}
+						skeletonMap := unitInfo.SkeletonMaps[info.Header.SkeletonMapIdx]
+						if groupIdx >= len(skeletonMap.RemapList) {
 							break
 						}
 						if int(value) >= len(skeletonMap.RemapList[groupIdx]) {
@@ -789,7 +829,7 @@ func loadMesh(gpuR io.ReadSeeker, info MeshInfo, layout MeshLayout, skeletonMap 
 						}
 						remapIdx := skeletonMap.RemapList[groupIdx][value]
 						val[valIdx] = uint8(skeletonMap.BoneIndices[remapIdx])
-						boneHash := bones[val[valIdx]].NameHash
+						boneHash := unitInfo.Bones[val[valIdx]].NameHash
 						if boneMap != nil {
 							boneval, ok := boneMap[boneHash]
 							if ok {
@@ -807,7 +847,6 @@ func loadMesh(gpuR io.ReadSeeker, info MeshInfo, layout MeshLayout, skeletonMap 
 	mesh.Indices = make([][]uint32, len(info.Groups))
 	for grp, group := range info.Groups {
 		mesh.Indices[grp] = make([]uint32, 0, group.NumIndices)
-		indexStride := layout.IndicesSize / layout.NumIndices
 		offset := layout.IndexOffset +
 			group.IndexOffset*indexStride
 		if _, err := gpuR.Seek(int64(offset), io.SeekStart); err != nil {
@@ -1382,7 +1421,7 @@ func LoadInfo(mainR io.ReadSeeker) (*Info, error) {
 
 // idsToLoad contains the mesh IDs (=indices) of the meshes which should be loaded.
 // To load all meshes, pass a slice with value {0,1,...,info.NumMeshes-1}.
-func LoadMeshes(gpuR io.ReadSeeker, meshInfos []MeshInfo, meshLayouts []MeshLayout, skeletonMaps []SkeletonMap, bones []Bone, boneMap map[stingray.ThinHash]uint8, idsToLoad []uint32) (map[uint32]Mesh, error) {
+func LoadMeshes(gpuR io.ReadSeeker, unitInfo *Info, meshInfos []MeshInfo, meshLayouts []MeshLayout, boneMap map[stingray.ThinHash]uint8, idsToLoad []uint32) (map[uint32]Mesh, error) {
 	meshes := make(map[uint32]Mesh)
 	for _, id := range idsToLoad {
 		if _, ok := meshes[id]; ok {
@@ -1399,11 +1438,7 @@ func LoadMeshes(gpuR io.ReadSeeker, meshInfos []MeshInfo, meshLayouts []MeshLayo
 		if len(meshInfo.Groups) > 0 && gpuR == nil {
 			return nil, errors.New("mesh group exists, but GPU resource data is nil")
 		}
-		var skeletonMap *SkeletonMap
-		if len(skeletonMaps) > 0 && meshInfo.Header.SkeletonMapIdx >= 0 {
-			skeletonMap = &skeletonMaps[meshInfo.Header.SkeletonMapIdx]
-		}
-		mesh, err := loadMesh(gpuR, meshInfo, layout, skeletonMap, bones, boneMap)
+		mesh, err := loadMesh(gpuR, unitInfo, meshInfo, layout, boneMap)
 		if err != nil {
 			return nil, err
 		}
