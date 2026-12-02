@@ -763,7 +763,6 @@ func (a *guiApp) drawBrowserWindow() {
 			}
 			a.gameDataLoad.Unlock()
 		} else {
-			imutils.Textf("Build: %s", a.gameData.GameBuildInfo.Combined)
 			searchBarWidth := imgui.ContentRegionAvail().X
 			{
 				style := imgui.CurrentStyle()
