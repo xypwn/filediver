@@ -291,12 +291,12 @@ func (pv *StateMachinePreview) drawExportSelectCheckbox(id stingray.Hash) {
 	imgui.BeginDisabledV(!pv.cfg.Model.EnableAnimations || pv.cfg.Animation.Glob != "*")
 	_, selected := pv.exportFiles[id]
 	if imgui.Checkbox("", &selected) {
-		pv.updateAnimationGlob()
 		if selected {
 			pv.exportFiles[id] = struct{}{}
 		} else {
 			delete(pv.exportFiles, id)
 		}
+		pv.updateAnimationGlob()
 	}
 	imgui.EndDisabled()
 	if imgui.IsItemHoveredV(imgui.HoveredFlagsAllowWhenDisabled) {
