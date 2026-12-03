@@ -2,13 +2,12 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"maps"
 	"os"
 	"slices"
 
-	"github.com/jwalton/go-supportscolor"
-	"github.com/xypwn/filediver/app"
+	"github.com/hellflame/argparse"
+	"github.com/xypwn/filediver/cmd/tools/fdtools-common"
 	"github.com/xypwn/filediver/hashes/generate/wwise/banks"
 	"github.com/xypwn/filediver/hashes/generate/wwise/deps"
 	"github.com/xypwn/filediver/hashes/generate/wwise/streams"
@@ -16,27 +15,9 @@ import (
 )
 
 func main() {
-	prt := app.NewConsolePrinter(
-		supportscolor.Stderr().SupportsColor,
-		os.Stderr,
-		os.Stderr,
-	)
-
-	gameDir, err := app.DetectGameDir()
-	if err == nil {
-		prt.Infof("Using game found at: \"%v\"", gameDir)
-	} else {
-		prt.Errorf("Helldivers 2 Steam installation path not found: %v\n", err)
-		prt.Fatalf("Command line option for installation path not implemented in wwise generator. Please open an issue on GitHub")
-	}
-	ctx := context.Background() // no need to exit cleanly since we're only reading
-	a, err := app.OpenGameDir(ctx, gameDir, nil, nil, stingray.ThinHash{}, func(curr, total int) {
-		prt.Statusf("Reading metadata %.0f%%", float64(curr)/float64(total)*100)
-	})
-	if err != nil {
-		prt.Fatalf("Error opening game dir: %v", err)
-	}
-	prt.NoStatus()
+	prt, a := fdtools.Init(argparse.NewParser("filediver-generate-wwise", "", &argparse.ParserConfig{
+		DisableDefaultShowHelp: true,
+	}))
 
 	genWwiseStreams := os.Getenv("FILEDIVER_GEN_WWISE_STREAMS")
 	if genWwiseStreams == "0" || genWwiseStreams == "" {
