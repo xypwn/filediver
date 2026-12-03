@@ -32,7 +32,7 @@ var squidMasterMaterials = []stingray.Hash{
 }
 
 var squidObjectiveMaterials = []stingray.Hash{
-	stingray.Hash{Value: 0x91a22239f138be0f},
+	{Value: 0x91a22239f138be0f},
 }
 
 func isSquidFleshMaterial(mat *material.Material) bool {
@@ -86,14 +86,6 @@ var _ Material = &SquidFleshMaterial{}
 
 func (ml *MaterialManager) updateSquidFleshMaterial(material *SquidFleshMaterial, mat *material.Material) {
 	ml.setupMaterialCommon(squidFleshTextureNames, material, mat)
-	// isTransparent := uint32(0)
-	// for _, block := range material.uniformBlocks {
-	// 	if block.name != "SquidSettingsBlock" {
-	// 		continue
-	// 	}
-	// 	block.Set("fd_transparent", &isTransparent)
-	// 	block.SetDefault("fd_transparent", &isTransparent)
-	// }
 	ml.HandleGlobalBlocks(material.BaseMaterial)
 }
 
@@ -139,14 +131,6 @@ var _ Material = &SquidMasterMaterial{}
 
 func (ml *MaterialManager) updateSquidMasterMaterial(material *SquidMasterMaterial, mat *material.Material) {
 	ml.setupMaterialCommon(squidMasterTextureNames, material, mat)
-	// isTransparent := uint32(0)
-	// for _, block := range material.uniformBlocks {
-	// 	if block.name != "SquidSettingsBlock" {
-	// 		continue
-	// 	}
-	// 	block.Set("fd_transparent", &isTransparent)
-	// 	block.SetDefault("fd_transparent", &isTransparent)
-	// }
 	ml.HandleGlobalBlocks(material.BaseMaterial)
 }
 
@@ -190,13 +174,5 @@ var _ Material = &SquidObjectiveMaterial{}
 
 func (ml *MaterialManager) updateSquidObjectiveMaterial(material *SquidObjectiveMaterial, mat *material.Material) {
 	ml.setupMaterialCommon(squidObjectiveTextureNames, material, mat)
-	// isTransparent := uint32(0)
-	// for _, block := range material.uniformBlocks {
-	// 	if block.name != "SquidSettingsBlock" {
-	// 		continue
-	// 	}
-	// 	block.Set("fd_transparent", &isTransparent)
-	// 	block.SetDefault("fd_transparent", &isTransparent)
-	// }
 	ml.HandleGlobalBlocks(material.BaseMaterial)
 }
