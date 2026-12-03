@@ -475,6 +475,7 @@ wound_derivative
 wound_normal
 wounds_256
 wounds_512
+zone_damage_ids
 
 // Settings Usages
 AnimateFlipbook
