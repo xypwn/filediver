@@ -45,7 +45,7 @@ type textureData struct {
 
 func getTarget(slot string) uint32 {
 	switch slot {
-	case "customization_camo_tiler_array", "pattern_masks_array", "id_masks_array", "customization_material_detail_tiler_array", "surface_data_array", "snow_pnrb_array", "triplanar_detail_albedo", "triplanar_detail_data":
+	case "customization_camo_tiler_array", "pattern_masks_array", "id_masks_array", "customization_material_detail_tiler_array", "surface_data_array", "snow_pnrb_array", "triplanar_detail_albedo", "triplanar_detail_data", "lut_color":
 		return gl.TEXTURE_2D_ARRAY
 	}
 	return gl.TEXTURE_2D
@@ -717,6 +717,39 @@ func (ml *MaterialManager) LoadMaterial(id stingray.FileID, name string, shown b
 		}
 
 		ml.updateBugsMaterial(toReturn, mat)
+		return toReturn
+	}
+
+	if isSquidFleshMaterial(mat) {
+		toReturn, ok := existing.(*SquidFleshMaterial)
+		if existing == nil || !ok {
+			toReturn = NewSquidFleshMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateSquidFleshMaterial(toReturn, mat)
+		return toReturn
+	}
+
+	if isSquidMasterMaterial(mat) {
+		toReturn, ok := existing.(*SquidMasterMaterial)
+		if existing == nil || !ok {
+			toReturn = NewSquidMasterMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateSquidMasterMaterial(toReturn, mat)
+		return toReturn
+	}
+
+	if isSquidObjectiveMaterial(mat) {
+		toReturn, ok := existing.(*SquidObjectiveMaterial)
+		if existing == nil || !ok {
+			toReturn = NewSquidObjectiveMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateSquidObjectiveMaterial(toReturn, mat)
 		return toReturn
 	}
 

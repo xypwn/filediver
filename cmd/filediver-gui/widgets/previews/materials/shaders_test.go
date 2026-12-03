@@ -127,6 +127,45 @@ func TestBugs(t *testing.T) {
 	}
 }
 
+func TestSquidFlesh(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, squidFleshShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create squid flesh sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate squid flesh %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestSquidMaster(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, squidMasterShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create squid master sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate squid master %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestSquidObjective(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, squidObjectiveShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create squid objective sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate squid objective %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
 func TestDebugObject(t *testing.T) {
 	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, debugObjectShaderSources...)
 	if err != nil {
