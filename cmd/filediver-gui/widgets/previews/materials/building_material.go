@@ -86,5 +86,5 @@ func (ml *MaterialManager) updateBuildingMaterial(material *BuildingMaterial, ma
 		material.textures[idx].filter = gl.NEAREST
 	}
 
-	ml.handleGlobalBlocks(material.BaseMaterial)
+	ml.HandleGlobalBlocks(material.BaseMaterial)
 }

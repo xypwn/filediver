@@ -98,6 +98,10 @@ func (h Hash) Cmp(other Hash) int {
 	return cmp.Compare(h.Value, other.Value)
 }
 
+func (h Hash) Eq(other Hash) bool {
+	return cmp.Compare(h.Value, other.Value) == 0
+}
+
 // ParseHash parses a big endian murmur64 hash.
 // Ignores 0x prefix if present.
 func ParseHash(s string) (Hash, error) {

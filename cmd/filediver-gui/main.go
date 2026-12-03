@@ -38,6 +38,7 @@ import (
 	"github.com/xypwn/filediver/cmd/filediver-gui/tasks"
 	"github.com/xypwn/filediver/cmd/filediver-gui/widgets"
 	"github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews"
+	preview_common "github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews/common"
 	"github.com/xypwn/filediver/config"
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/stingray"
@@ -415,7 +416,7 @@ func (a *guiApp) onPreDraw(state *imgui_wrapper.State) error {
 		}
 		var err error
 		a.preview, err = previews.NewAutoPreview(
-			a.otoCtx, a.audioSampleRate,
+			a.otoCtx, &a.extractorConfig, a.audioSampleRate,
 			a.gameData.Hashes,
 			a.gameData.ThinHashes,
 			func(allowOverride bool) func(id stingray.FileID, typ stingray.DataType) (data []byte, exists bool, err error) {
@@ -441,7 +442,7 @@ func (a *guiApp) onPreDraw(state *imgui_wrapper.State) error {
 				UseCity:              &a.extractorConfig.Planet.City,
 				UpdateAssetOverrides: a.gameData.UpdateAssetOverrides,
 			},
-			previews.ExtractorArmorParameters{
+			preview_common.ExtractorArmorParameters{
 				ArmorSets:        a.gameData.ArmorSets,
 				SelectedArchives: func() []stingray.Hash { return slices.SortedFunc(maps.Keys(a.selectedArchives), stingray.Hash.Cmp) },
 			},
@@ -484,6 +485,7 @@ func (a *guiApp) onDraw(state *imgui_wrapper.State) {
 			imgui.InternalDockBuilderDockWindow(fnt.I.DisplaySettings+" Material Settings", bottomRightID)
 			imgui.InternalDockBuilderDockWindow(fnt.I.FolderEye+" Visibility Mask Selection", sideBarID)
 			imgui.InternalDockBuilderDockWindow(fnt.I.Settings+" Tree View", sideBarID)
+			imgui.InternalDockBuilderDockWindow(fnt.I.DirectionsRun+" Select Animation", sideBarID)
 			imgui.InternalDockBuilderFinish(id)
 			a.resetDockLayout = false
 		}
@@ -729,6 +731,9 @@ func (a *guiApp) drawBrowserWindow() {
 								stingray.Sum("bk2"),
 								stingray.Sum("texture"),
 								stingray.Sum("material"),
+								stingray.Sum("package"),
+								stingray.Sum("state_machine"),
+								stingray.Sum("animation"),
 								stingray.Sum("wwise_bank"),
 								stingray.Sum("wwise_stream"),
 								stingray.Sum("unit"),
@@ -1356,7 +1361,7 @@ func (a *guiApp) drawPreviewWindow(state *imgui_wrapper.State) {
 func (a *guiApp) drawMetadataWindow() {
 	if imgui.Begin(fnt.I.Tag + " Metadata") {
 		if a.gameData != nil && a.preview != nil && a.preview.ActiveID() != (stingray.FileID{}) {
-			widgets.FileMetadata(a.gameData.Metadata[a.preview.ActiveID()])
+			widgets.FileMetadata(a.gameData.Metadata[a.preview.ActiveID()], a.gameData.LookupHash, a.gameData.LookupThinHash)
 		} else {
 			imgui.PushTextWrapPos()
 			imgui.TextUnformatted("No file selected")

@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-gl/mathgl/mgl32"
 	"github.com/x448/float16"
+	datalib "github.com/xypwn/filediver/datalibrary"
 	"github.com/xypwn/filediver/stingray"
 )
 
@@ -131,12 +132,12 @@ type BoneInitialState struct {
 }
 
 type jsonBoneInitialState struct {
-	Position    mgl32.Vec3       `json:"position"`
-	RawPosition [3]uint16        `json:"rawPosition"`
-	Rotation    mgl32.Vec4       `json:"rotation"`
-	RawRotation PackedQuaternion `json:"rawRotation"`
-	Scale       mgl32.Vec3       `json:"scale"`
-	RawScale    [3]float32       `json:"rawScale"`
+	Position    [3]datalib.JsonFloat `json:"position"`
+	RawPosition [3]uint16            `json:"rawPosition"`
+	Rotation    [4]datalib.JsonFloat `json:"rotation"`
+	RawRotation PackedQuaternion     `json:"rawRotation"`
+	Scale       [3]datalib.JsonFloat `json:"scale"`
+	RawScale    [3]uint16            `json:"rawScale"`
 }
 
 func (b *BoneInitialState) Position() mgl32.Vec3 {
@@ -153,11 +154,11 @@ func (b *BoneInitialState) Rotation() mgl32.Quat {
 	return mgl32.Vec4(b.decRot).Quat()
 }
 
-func (b *BoneInitialState) Scale() mgl32.Vec3 {
+func (b *BoneInitialState) Scale(allowNan bool) mgl32.Vec3 {
 	if b.InitialCompression.Scale {
 		scale := mgl32.Vec3{}
 		for i, val := range b.cmpScl {
-			if val.IsNaN() {
+			if val.IsNaN() && !allowNan {
 				scale[i] = 1.0
 			} else {
 				scale[i] = 1.0 + val.Float32()
@@ -167,7 +168,7 @@ func (b *BoneInitialState) Scale() mgl32.Vec3 {
 	}
 	scale := b.decScl
 	for i, val := range scale {
-		if math.IsNaN(float64(val)) {
+		if math.IsNaN(float64(val)) && !allowNan {
 			scale[i] = 1.0
 		}
 	}
@@ -183,19 +184,35 @@ func (b *BoneInitialState) IsAdditive() bool {
 }
 
 func (b BoneInitialState) MarshalJSON() ([]byte, error) {
-	scale := [3]float32{
-		b.cmpScl[0].Float32(),
-		b.cmpScl[1].Float32(),
-		b.cmpScl[2].Float32(),
+	scale := [3]uint16{
+		b.cmpScl[0].Bits(),
+		b.cmpScl[1].Bits(),
+		b.cmpScl[2].Bits(),
 	}
+	pos := b.Position()
 	rot := b.Rotation()
+	rotVec := rot.V.Vec4(rot.W)
+	scl := b.Scale(true)
 	return json.Marshal(jsonBoneInitialState{
-		Position:    b.Position(),
+		Position: [3]datalib.JsonFloat{
+			datalib.JsonFloat(pos.X()),
+			datalib.JsonFloat(pos.Y()),
+			datalib.JsonFloat(pos.Z()),
+		},
 		RawPosition: b.cmpPos,
-		Rotation:    rot.V.Vec4(rot.W),
+		Rotation: [4]datalib.JsonFloat{
+			datalib.JsonFloat(rotVec.X()),
+			datalib.JsonFloat(rotVec.Y()),
+			datalib.JsonFloat(rotVec.Z()),
+			datalib.JsonFloat(rotVec.W()),
+		},
 		RawRotation: b.cmpRot,
-		Scale:       b.Scale(),
-		RawScale:    scale,
+		Scale: [3]datalib.JsonFloat{
+			datalib.JsonFloat(scl.X()),
+			datalib.JsonFloat(scl.Y()),
+			datalib.JsonFloat(scl.Z()),
+		},
+		RawScale: scale,
 	})
 }
 

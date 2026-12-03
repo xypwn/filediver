@@ -17,6 +17,12 @@ in VertexOutput
     mat3 dbg_fragTBN;
     mat3 dbg_fragITBN;
     mat4 instanceModel;
+    vec4 boneOutX;
+    vec4 boneOutY;
+    vec4 boneOutZ;
+    vec4 boneOutW;
+    vec4 weightsOut;
+    uvec4 indicesOut;
 } inVertices[];
 
 out vec3 fragPosition;
@@ -31,6 +37,12 @@ out vec3 fragTangentFragmentPosition;
 out mat3 dbg_fragTBN;
 out mat3 dbg_fragITBN;
 out mat4 instanceModel;
+out vec4 boneOutX;
+out vec4 boneOutY;
+out vec4 boneOutZ;
+out vec4 boneOutW;
+out vec4 weightsOut;
+flat out uvec4 indicesOut;
 
 uniform bool hasVisibilityMasks;
 uniform bool udimShown[64];
@@ -57,6 +69,12 @@ void drawVertex(int idx) {
     dbg_fragTBN = inVertices[idx].dbg_fragTBN;
     dbg_fragITBN = inVertices[idx].dbg_fragITBN;
     instanceModel = inVertices[idx].instanceModel;
+    boneOutX = inVertices[idx].boneOutX;
+    boneOutY = inVertices[idx].boneOutY;
+    boneOutZ = inVertices[idx].boneOutZ;
+    boneOutW = inVertices[idx].boneOutW;
+    weightsOut = inVertices[idx].weightsOut;
+    indicesOut = inVertices[idx].indicesOut;
     EmitVertex();
 }
 

@@ -14,14 +14,18 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/ebitengine/oto/v3"
+	"github.com/xypwn/filediver/app/appconfig"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imutils"
+	"github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews/common"
 	datalib "github.com/xypwn/filediver/datalibrary"
 	"github.com/xypwn/filediver/dds"
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/stingray"
+	"github.com/xypwn/filediver/stingray/animation"
 	"github.com/xypwn/filediver/stingray/entity"
 	stingray_package "github.com/xypwn/filediver/stingray/package"
 	"github.com/xypwn/filediver/stingray/shading_environment"
+	"github.com/xypwn/filediver/stingray/state_machine"
 	stingray_strings "github.com/xypwn/filediver/stingray/strings"
 	"github.com/xypwn/filediver/stingray/ttf"
 	"github.com/xypwn/filediver/stingray/unit/material"
@@ -43,28 +47,32 @@ const (
 	AutoPreviewXAML
 	AutoPreviewFont
 	AutoPreviewPackage
+	AutoPreviewStateMachine
+	AutoPreviewAnimation
 )
 
 type AutoPreview struct {
 	activeType AutoPreviewType
 	activeID   stingray.FileID
 	previews   struct {
-		unit     *UnitPreviewState
-		audio    *WwisePreview
-		video    *BinkPreview
-		texture  *ImagePreview
-		strings  *StringsPreview
-		_package *PackagePreview
-		material *MaterialPreview
-		xaml     *XamlPreview
-		font     *FontPreview
+		unit         *UnitPreviewState
+		audio        *WwisePreview
+		video        *BinkPreview
+		texture      *ImagePreview
+		strings      *StringsPreview
+		_package     *PackagePreview
+		material     *MaterialPreview
+		xaml         *XamlPreview
+		font         *FontPreview
+		stateMachine *StateMachinePreview
+		animation    *AnimationPreview
 	}
 
 	hashes               map[stingray.Hash]string
 	lookupHash           func(h stingray.Hash) string
 	thinhashes           map[stingray.ThinHash]string
 	lookupThinHash       func(h stingray.ThinHash) string
-	getResourceGenerator GetResourceGeneratorFunc
+	getResourceGenerator common.GetResourceGeneratorFunc
 	getOverride          func(stingray.FileID) stingray.FileID
 	loadMs               uint32
 	drawTime             float64
@@ -79,12 +87,7 @@ type ExtractorPlanetParameters struct {
 	UpdateAssetOverrides func(string, bool)
 }
 
-type ExtractorArmorParameters struct {
-	ArmorSets        map[stingray.Hash]datalib.ArmorSet
-	SelectedArchives func() []stingray.Hash
-}
-
-func NewAutoPreview(otoCtx *oto.Context, audioSampleRate int, hashes map[stingray.Hash]string, thinhashes map[stingray.ThinHash]string, getResourceGenerator GetResourceGeneratorFunc, getOverride func(stingray.FileID) stingray.FileID, runner *exec.Runner, planetParams ExtractorPlanetParameters, armorParams ExtractorArmorParameters) (*AutoPreview, error) {
+func NewAutoPreview(otoCtx *oto.Context, cfg *appconfig.Config, audioSampleRate int, hashes map[stingray.Hash]string, thinhashes map[stingray.ThinHash]string, getResourceGenerator common.GetResourceGeneratorFunc, getOverride func(stingray.FileID) stingray.FileID, runner *exec.Runner, planetParams ExtractorPlanetParameters, armorParams common.ExtractorArmorParameters) (*AutoPreview, error) {
 	var err error
 	pv := &AutoPreview{
 		hashes:               hashes,
@@ -111,7 +114,7 @@ func NewAutoPreview(otoCtx *oto.Context, audioSampleRate int, hashes map[stingra
 		return
 	}
 
-	pv.previews.unit, err = NewUnitPreview(getResourceGenerator(true), pv.getOverride, armorParams, pv.lookupHash, pv.lookupThinHash)
+	pv.previews.unit, err = NewUnitPreview(getResourceGenerator(true), pv.getOverride, armorParams, pv.lookupHash, pv.lookupThinHash, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +127,8 @@ func NewAutoPreview(otoCtx *oto.Context, audioSampleRate int, hashes map[stingra
 	pv.previews.material = NewMaterialPreview()
 	pv.previews.xaml = NewXamlPreview()
 	pv.previews.font = NewFontPreview()
+	pv.previews.stateMachine = NewStateMachinePreview(cfg, pv.lookupHash, pv.lookupThinHash)
+	pv.previews.animation = NewAnimationPreview(pv.lookupHash, pv.lookupThinHash, AnimationPreviewOnly)
 	return pv, nil
 }
 
@@ -373,6 +378,34 @@ func (pv *AutoPreview) LoadFile(ctx context.Context, fileID stingray.FileID, max
 			return
 		}
 		pv.previews._package.Load(data, fileID)
+	case stingray.Sum("state_machine"):
+		pv.activeType = AutoPreviewStateMachine
+		if err := loadFiles(stingray.DataMain); err != nil {
+			pv.err = err
+			return
+		}
+		data, err := state_machine.LoadStateMachine(
+			bytes.NewReader(data[stingray.DataMain]),
+		)
+		if err != nil {
+			pv.err = fmt.Errorf("loading state machine file: %w", err)
+			return
+		}
+		pv.previews.stateMachine.Load(data, fileID)
+	case stingray.Sum("animation"):
+		pv.activeType = AutoPreviewAnimation
+		if err := loadFiles(stingray.DataMain); err != nil {
+			pv.err = err
+			return
+		}
+		data, err := animation.LoadAnimation(
+			bytes.NewReader(data[stingray.DataMain]),
+		)
+		if err != nil {
+			pv.err = fmt.Errorf("loading state machine file: %w", err)
+			return
+		}
+		pv.previews.animation.Load(data, fileID)
 	case stingray.Sum("material"):
 		pv.activeType = AutoPreviewMaterial
 		if err := loadFiles(stingray.DataMain); err != nil {
@@ -476,6 +509,10 @@ func (pv *AutoPreview) Draw(name string) bool {
 		pv.previews.xaml.Draw(name)
 	case AutoPreviewFont:
 		pv.previews.font.Draw(name)
+	case AutoPreviewStateMachine:
+		pv.previews.stateMachine.Draw(name)
+	case AutoPreviewAnimation:
+		pv.previews.animation.Draw(name)
 	default:
 		panic("unhandled case")
 	}

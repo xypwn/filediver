@@ -177,15 +177,15 @@ enum MeshLayoutItemFormat : u32 {
     FormatVec3F,
     FormatVec4F,
     // U32 Vec 1-3 not actually observed yet, just an assumption
-    FormatU32 = 17,
+    FormatU32 = 21,
     FormatVec2U32,
     FormatVec3U32,
     // U32 Vec 4 is actually observed
     FormatVec4U32,
-    FormatVec4S8 = 24,
+    FormatVec4S8 = 28,
     FormatVec4R10G10B10A2_TYPELESS,
     FormatVec4R10G10B10A2_UNORM,
-    FormatF16 = 28,
+    FormatF16 = 32,
     FormatVec2F16,
     FormatVec3F16,
     FormatVec4F16

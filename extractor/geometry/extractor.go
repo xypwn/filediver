@@ -366,17 +366,17 @@ func GetMeshNameFbxConvertAndTransformBone(unitInfo *unit.Info, groupBoneHash st
 	return
 }
 
-func remapJoint[E ~[]I, I uint8 | uint32](idxs E, remapList, remappedBoneIndices []uint32) {
+func remapJoint[E ~[]I, I uint8 | uint32](idxs E, group uint32, skeletonMap unit.SkeletonMap) {
 	for k := range 4 {
-		if uint32(idxs[k]) >= uint32(len(remapList)) {
+		if uint32(idxs[k]) >= uint32(len(skeletonMap.RemapList[group])) {
 			continue
 		}
-		remapIndex := remapList[idxs[k]]
-		idxs[k] = I(remappedBoneIndices[remapIndex])
+		remapIndex := skeletonMap.RemapList[group][idxs[k]]
+		idxs[k] = I(skeletonMap.BoneIndices[remapIndex])
 	}
 }
 
-func remapJoints(buffer *gltf.Buffer, stride, bufferOffset, vertexCount uint32, indices []uint32, componentType gltf.ComponentType, remapList, remappedBoneIndices []uint32) error {
+func remapJoints(buffer *gltf.Buffer, stride, bufferOffset, vertexCount, group uint32, indices []uint32, componentType gltf.ComponentType, skeletonMap unit.SkeletonMap) error {
 	remappedVertices := make(map[uint32]bool)
 	for _, vertex := range indices {
 		var size uint32 = 4
@@ -398,7 +398,7 @@ func remapJoints(buffer *gltf.Buffer, stride, bufferOffset, vertexCount uint32, 
 			if _, err := binary.Decode(buffer.Data[stride*vertex+bufferOffset:], binary.LittleEndian, &boneIndices); err != nil {
 				return err
 			}
-			remapJoint(boneIndices, remapList, remappedBoneIndices)
+			remapJoint(boneIndices, group, skeletonMap)
 			if _, err := binary.Encode(buffer.Data[stride*vertex+bufferOffset:], binary.LittleEndian, boneIndices); err != nil {
 				return err
 			}
@@ -407,7 +407,7 @@ func remapJoints(buffer *gltf.Buffer, stride, bufferOffset, vertexCount uint32, 
 			if _, err := binary.Decode(buffer.Data[stride*vertex+bufferOffset:], binary.LittleEndian, &boneIndices); err != nil {
 				return err
 			}
-			remapJoint(boneIndices, remapList, remappedBoneIndices)
+			remapJoint(boneIndices, group, skeletonMap)
 			if _, err := binary.Encode(buffer.Data[stride*vertex+bufferOffset:], binary.LittleEndian, boneIndices); err != nil {
 				return err
 			}
@@ -1190,7 +1190,6 @@ func LoadGLTF(ctx *extractor.Context, gpuR io.ReadSeeker, doc *gltf.Document, me
 				if j >= len(skeletonMap.RemapList) {
 					return fmt.Errorf("%v out of range of components", j)
 				}
-				remapList := skeletonMap.RemapList[j]
 				idxAccessor := doc.Accessors[*groupIndices]
 				idxBufferView := doc.BufferViews[*doc.Accessors[*groupIndices].BufferView]
 				idxBuffer := doc.Buffers[idxBufferView.Buffer]
@@ -1198,7 +1197,7 @@ func LoadGLTF(ctx *extractor.Context, gpuR io.ReadSeeker, doc *gltf.Document, me
 				if err != nil {
 					return err
 				}
-				err = remapJoints(buffer, stride, bufferOffset, group.NumVertices, indices, doc.Accessors[jointsAccessor].ComponentType, remapList, skeletonMap.BoneIndices)
+				err = remapJoints(buffer, stride, bufferOffset, group.NumVertices, uint32(j), indices, doc.Accessors[jointsAccessor].ComponentType, skeletonMap)
 				if err != nil {
 					return err
 				}
