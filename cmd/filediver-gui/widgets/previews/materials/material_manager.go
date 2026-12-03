@@ -720,6 +720,17 @@ func (ml *MaterialManager) LoadMaterial(id stingray.FileID, name string, shown b
 		return toReturn
 	}
 
+	if isSquidObjectiveMaterial(mat) {
+		toReturn, ok := existing.(*SquidObjectiveMaterial)
+		if existing == nil || !ok {
+			toReturn = NewSquidObjectiveMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateSquidObjectiveMaterial(toReturn, mat)
+		return toReturn
+	}
+
 	if isRockMaterial(mat) {
 		toReturn, ok := existing.(*RockMaterial)
 		if existing == nil || !ok {

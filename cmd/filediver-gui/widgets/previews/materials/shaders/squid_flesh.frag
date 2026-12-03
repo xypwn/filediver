@@ -34,6 +34,7 @@ void main() {
     normal.z = reconstructNormalZ(normal.xy);
     float ao = nar_sample.z;
     float roughness = clamp(nar_sample.w, 0.0, 1.0) * 0.955 + 0.045;
+    float metallic = clamp(data.x * data.y, 0.0, 1.0);
 
     vec3 masked_color = data.w * (abs(base_color) * tint_mask_color - abs(base_color)) + abs(base_color);
     float subsurface = (1 - data.x) * data.y * subsurface_intensity;
@@ -56,7 +57,7 @@ void main() {
         fragColor = vec4(base_color.xyz, 1.0);
         break;
     default:
-        fragColor = calculateLighting(vec4(sqrt(base_color.xyz), 1.0), roughness, clamp(material_wetness, 0.0, 1.0), 0.0, ao, normal, 1.0, 1.0);
+        fragColor = calculateLighting(vec4(sqrt(base_color.xyz), 1.0), roughness, metallic, 0.0, ao, normal, 1.0, 1.0);
         fragColor += vec4(emissive_color * index_emissive_sample.y, 1.0);
     }
 

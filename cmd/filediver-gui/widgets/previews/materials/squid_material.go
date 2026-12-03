@@ -31,6 +31,10 @@ var squidMasterMaterials = []stingray.Hash{
 	stingray.Sum("content/art_shared/base_shaders/m_illuminate_master_base"),
 }
 
+var squidObjectiveMaterials = []stingray.Hash{
+	stingray.Hash{Value: 0x91a22239f138be0f},
+}
+
 func isSquidFleshMaterial(mat *material.Material) bool {
 	if mat == nil {
 		return false
@@ -45,6 +49,14 @@ func isSquidMasterMaterial(mat *material.Material) bool {
 	}
 
 	return slices.Contains(squidMasterMaterials, mat.BaseMaterial)
+}
+
+func isSquidObjectiveMaterial(mat *material.Material) bool {
+	if mat == nil {
+		return false
+	}
+
+	return slices.Contains(squidObjectiveMaterials, mat.BaseMaterial)
 }
 
 type SquidFleshMaterial struct {
@@ -127,6 +139,57 @@ var _ Material = &SquidMasterMaterial{}
 
 func (ml *MaterialManager) updateSquidMasterMaterial(material *SquidMasterMaterial, mat *material.Material) {
 	ml.setupMaterialCommon(squidMasterTextureNames, material, mat)
+	// isTransparent := uint32(0)
+	// for _, block := range material.uniformBlocks {
+	// 	if block.name != "SquidSettingsBlock" {
+	// 		continue
+	// 	}
+	// 	block.Set("fd_transparent", &isTransparent)
+	// 	block.SetDefault("fd_transparent", &isTransparent)
+	// }
+	ml.HandleGlobalBlocks(material.BaseMaterial)
+}
+
+var squidObjectiveTextureNames = []string{
+	"base_color_emissive_map",
+	"normal_xy_ao_rough_map",
+	"metallic_intensity_map",
+	"ibl_brdf_lut",
+}
+
+var squidObjectiveShaderSources = []string{
+	"shaders/object.vert",
+	"shaders/object.geom",
+	"shaders/squid_objective.frag",
+}
+
+type SquidObjectiveMaterial struct {
+	*BaseMaterial
+}
+
+func NewSquidObjectiveMaterial(id stingray.FileID, name string, shown bool) *SquidObjectiveMaterial {
+	return &SquidObjectiveMaterial{
+		BaseMaterial: &BaseMaterial{
+			id:       id.Name,
+			override: id,
+			name:     name,
+			shown:    shown,
+		},
+	}
+}
+
+func (mat *SquidObjectiveMaterial) Generate() error {
+	return mat.generate(
+		squidObjectiveShaderSources,
+		0,
+		append(baseUniforms, squidObjectiveTextureNames...),
+	)
+}
+
+var _ Material = &SquidObjectiveMaterial{}
+
+func (ml *MaterialManager) updateSquidObjectiveMaterial(material *SquidObjectiveMaterial, mat *material.Material) {
+	ml.setupMaterialCommon(squidObjectiveTextureNames, material, mat)
 	// isTransparent := uint32(0)
 	// for _, block := range material.uniformBlocks {
 	// 	if block.name != "SquidSettingsBlock" {
