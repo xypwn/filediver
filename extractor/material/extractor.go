@@ -1556,7 +1556,8 @@ func AddMaterial(ctx *extractor.Context, mat *material.Material, doc *gltf.Docum
 		}
 	}
 
-	materialSettingsAndTextures := make(map[string]interface{})
+	materialSettingsAndTextures := make(map[string]any)
+	materialSettingsAndTextures["filediver_material_name"] = ctx.LookupHash(ctx.FileID().Name)
 	for usage, texIdx := range usedTextures {
 		materialSettingsAndTextures[usage] = texIdx
 	}
