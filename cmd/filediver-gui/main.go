@@ -203,6 +203,7 @@ type guiApp struct {
 	unitTestErrorsCopied      bool
 
 	lastBrowserItemCopiedIndex int32
+	lastBrowserItemCopiedText  string
 	lastBrowserItemCopiedTime  float64
 
 	iconImage image.Image
@@ -961,35 +962,55 @@ func (a *guiApp) drawBrowserWindow() {
 							imgui.SelectableFlagsSpanAllColumns|imgui.SelectableFlags(imgui.SelectableFlagsSelectOnNav),
 							imgui.NewVec2(0, 0),
 						) || (a.scrollToSelectedFile && id == newActiveFileID)
-						copied := false
-						if id == newActiveFileID && imgui.Shortcut(imgui.KeyChord(imgui.ModCtrl|imgui.KeyC)) {
-							copied = true
-						}
-						if id == newActiveFileID && imgui.Shortcut(imgui.KeyChord(imgui.KeySpace)) {
-							toggleExport(id)
+						copiedHash := false
+						copiedPath := false
+						if id == newActiveFileID {
+							if imgui.Shortcut(imgui.KeyChord(imgui.ModCtrl | imgui.KeyC)) {
+								copiedHash = true
+							}
+							if imgui.Shortcut(imgui.KeyChord(imgui.ModCtrl | imgui.ModShift | imgui.KeyC)) {
+								copiedPath = true
+							}
+							if imgui.Shortcut(imgui.KeyChord(imgui.KeySpace)) {
+								toggleExport(id)
+							}
 						}
 						if imgui.IsItemClickedV(imgui.MouseButtonRight) {
-							copied = true
+							io := imgui.CurrentIO()
+							if io.KeyShift() {
+								copiedPath = true
+							} else {
+								copiedHash = true
+							}
 						}
-						if copied {
+						if copiedHash || copiedPath {
+							var text string
+							if copiedPath {
+								text = a.gameData.LookupHash(id.Name)
+							} else {
+								text = id.Name.String()
+							}
 							a.lastBrowserItemCopiedIndex = row
+							a.lastBrowserItemCopiedText = text
 							a.lastBrowserItemCopiedTime = imgui.Time()
-							imgui.SetClipboardText(id.Name.String())
+							imgui.SetClipboardText(text)
 						}
 						if !ttExport && imgui.IsItemHovered() {
 							var text strings.Builder
 							if a.lastBrowserItemCopiedIndex == row &&
 								imgui.Time()-a.lastBrowserItemCopiedTime < 1 {
-								fmt.Fprintf(&text, "%v Copied '%v'\n", fnt.I.Check, id.Name.String())
+								fmt.Fprintf(&text, "%v Copied '%v'\n", fnt.I.Check, a.lastBrowserItemCopiedText)
 							} else {
+								copyShiftStr := ""
 								if name, ok := a.gameData.Hashes[id.Name]; ok {
 									fmt.Fprintf(&text, "Name: %v, hash=%v\n", name, id.Name)
+									copyShiftStr = " (+Shift to copy path instead of hash)"
 								} else {
 									fmt.Fprintf(&text, "Name: hash=%v\n", id.Name)
 								}
 								fmt.Fprintf(&text, "Type: %v, hash=%v\n", a.gameData.LookupHash(id.Type), id.Type)
-								fmt.Fprintf(&text, "%v Left-click to preview\n", fnt.I.Preview)
-								fmt.Fprintf(&text, "%v Right-click or Ctrl+C to copy name hash to clipboard\n", fnt.I.ContentCopy)
+								fmt.Fprintf(&text, "%v Select to preview\n", fnt.I.Preview)
+								fmt.Fprintf(&text, "%v Right-click or Ctrl+C to copy name hash to clipboard%s\n", fnt.I.ContentCopy, copyShiftStr)
 								fmt.Fprintf(&text, "%v Down/up arrow keys to select next/previous\n", fnt.I.UnfoldMore)
 								fmt.Fprintf(&text, "%v Use the checkbox or space key to select/deselect for export\n", fnt.I.FileExport)
 							}
