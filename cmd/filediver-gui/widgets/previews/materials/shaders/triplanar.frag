@@ -34,6 +34,34 @@ vec2 getTriplanarUVs() {
     return triplanarUVs;
 }
 
+vec2 getTriplanarUVsCustomOffset(vec4 random) {
+    vec3 normal = dbg_fragTBN[2];
+    vec2 triplanarUVs;
+    vec4 temp;
+    if (abs(normal.z) < abs(normal.x)) {
+        temp.x = fragInstPosition.y + random.y;
+        temp.y = fragInstPosition.z + random.z;
+    } else {
+        temp.x = fragInstPosition.x + random.x;
+        temp.y = fragInstPosition.y + random.y;
+    }
+    if (abs(normal.z) < abs(normal.y)) {
+        temp.z = fragInstPosition.x + random.x;
+        temp.w = fragInstPosition.z + random.z;
+    } else {
+        temp.z = fragInstPosition.x + random.x;
+        temp.w = fragInstPosition.y + random.y;
+    }
+    if (abs(normal.y) < abs(normal.x)) {
+        triplanarUVs.x = temp.x;
+        triplanarUVs.y = temp.y;
+    } else {
+        triplanarUVs.x = temp.z;
+        triplanarUVs.y = temp.w;
+    }
+    return triplanarUVs;
+}
+
 vec2 getCustomTriplanarUVs(vec3 normal) {
     vec2 triplanarUVs;
     vec4 temp;
