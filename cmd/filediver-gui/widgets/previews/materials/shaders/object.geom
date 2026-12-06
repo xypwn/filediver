@@ -21,8 +21,6 @@ in VertexOutput
     vec4 boneOutY;
     vec4 boneOutZ;
     vec4 boneOutW;
-    vec4 weightsOut;
-    uvec4 indicesOut;
 } inVertices[];
 
 out vec3 fragPosition;
@@ -41,8 +39,6 @@ out vec4 boneOutX;
 out vec4 boneOutY;
 out vec4 boneOutZ;
 out vec4 boneOutW;
-out vec4 weightsOut;
-flat out uvec4 indicesOut;
 
 uniform bool hasVisibilityMasks;
 uniform bool udimShown[64];
@@ -73,8 +69,6 @@ void drawVertex(int idx) {
     boneOutY = inVertices[idx].boneOutY;
     boneOutZ = inVertices[idx].boneOutZ;
     boneOutW = inVertices[idx].boneOutW;
-    weightsOut = inVertices[idx].weightsOut;
-    indicesOut = inVertices[idx].indicesOut;
     EmitVertex();
 }
 

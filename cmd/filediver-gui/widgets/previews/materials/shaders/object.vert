@@ -37,8 +37,6 @@ out VertexOutput
     vec4 boneOutY;
     vec4 boneOutZ;
     vec4 boneOutW;
-    vec4 weightsOut;
-    uvec4 indicesOut;
 };
 
 uniform mat4 projection;
@@ -55,8 +53,6 @@ const mat4 stingrayToGL = mat4(
 
 void main() {
     instanceModel = stingrayToGL * instModel;
-    weightsOut = weights;
-    indicesOut = indices;
     vec4 position;
     mat3 normalMatrix;
     if (animate != 0) {
