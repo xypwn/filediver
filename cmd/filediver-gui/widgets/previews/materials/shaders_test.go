@@ -166,6 +166,32 @@ func TestSquidObjective(t *testing.T) {
 	}
 }
 
+func TestSquidRuin(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, squidRuinShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create squid ruin sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate squid ruin %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestSquidRuinTriplanar(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, squidRuinTriplanarShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create triplanar squid ruin sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate triplanar squid ruin %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
 func TestDebugObject(t *testing.T) {
 	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, debugObjectShaderSources...)
 	if err != nil {
