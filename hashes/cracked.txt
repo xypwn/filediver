@@ -57,6 +57,7 @@
 28x16_slice_04
 2x1_scaffolding_ramp
 2x2_scaffolding_ramp
+2x2x2_scaffolding_walkway
 2x_cy_trench_wall_x2
 2x_cy_trench_wall_x4
 2x_cy_trench_wall_x6
@@ -323,6 +324,7 @@ Aim/Prone/Prone_Aim_PDW_High
 Aim/Prone/Prone_Aim_PDW_Hip
 Aim/Prone/Prone_Aim_Pistol_1H_High
 Aim/Prone/Prone_Aim_Pistol_1H_Hip
+Aim/Prone/Prone_Aim_Pistol_1H_Shield_High
 Aim/Prone/Prone_Aim_Pistol_1H_Shield_Hip
 Aim/Prone/Prone_Aim_Pistol_Angled_High
 Aim/Prone/Prone_Aim_Pistol_Angled_Hip
@@ -548,6 +550,8 @@ Base/Crouch/Idle/from_stand
 Base/Crouch/Idle/idle_turn
 Base/Crouch/Walk/Walk
 Base/Crouch/Walk/Walk_Back
+Base/Crouch/Walk/Walk_Back_difficult
+Base/Crouch/Walk/Walk_difficult
 Base/Deactivate
 Base/Deactivated
 Base/Dialogue_Enter
@@ -580,9 +584,11 @@ Base/Pillar_3_Prepare
 Base/Pillar_3_Ready
 Base/Pillar_Aborted_Charge_Up
 Base/Pillar_Charge_up
+Base/Pillar_Charge_up_Aborted
 Base/Pillar_Charge_up_Exit
 Base/Pillar_Dormant
 Base/Prone/Crawl_Enter_Strafe
+Base/Prone/Crawl_Enter_Strafe_Armed
 Base/Prone/Crawl_Enter_Turn
 Base/Prone/Crawl_Enter_Turn_Armed
 Base/Prone/Loco_Prone
@@ -606,6 +612,7 @@ Base/Stand/Idle/idle_turn
 Base/Stand/Jog/idle_to_jog
 Base/Stand/Sprint/Jog_buffer
 Base/Stand/Sprint/Sprint
+Base/Stand/Sprint/Sprint_terrain
 Base/Stand/Sprint/idle_to_sprint
 Base/Stand/Walk/Walk
 Base/Stand/Walk/Walk_Back
@@ -977,6 +984,8 @@ Group_State/Group_State/Face_Variation_Guarding
 Group_State/Group_State/Face_Variation_Hostile
 Group_State/Group_State/Head_Shake
 Group_State/Group_State/add_taunt
+Group_State/Group_State/hang_dropship_fall
+Group_State/Group_State/hang_dropship_idle
 Group_State/Group_State/hang_dropship_land
 Group_State/Group_State/initiate
 Group_State/Group_State/land
@@ -1051,6 +1060,7 @@ Group_State/Pillar_2_Prepare
 Group_State/Pillar_3_Prepare
 Group_State/Pillar_Aborted_Charge_Up
 Group_State/Pillar_Charge_up
+Group_State/Pillar_Charge_up_Aborted
 Group_State/Pillar_Charge_up_Exit
 Group_State/Pillar_Dormant
 Group_State/Pitch
@@ -1141,6 +1151,7 @@ Group_State/Tail
 Group_State/Tail_Aggro
 Group_State/Tail_Idle_1
 Group_State/Tail_Idle_2
+Group_State/Tail_Impale_Enter
 Group_State/Tail_Impale_Exit
 Group_State/Tail_Shake
 Group_State/Task_Praying_Enter
@@ -2136,7 +2147,9 @@ Reload_Group/Breaker_Drum
 Reload_Group/Breaker_Fast
 Reload_Group/Breaker_Fast_Drum
 Reload_Group/Bullpup
+Reload_Group/Bullpup_Drum
 Reload_Group/Bullpup_Drum_Fast
+Reload_Group/Bullpup_Fast
 Reload_Group/Bullpup_Old
 Reload_Group/Bullpup_Old_Drum
 Reload_Group/Bullpup_Old_Drum_Fast
@@ -2237,6 +2250,7 @@ Reload_Group/reload_bolt_action_rifle_chambered
 Reload_Group/reload_bolt_action_rifle_close
 Reload_Group/reload_bolt_action_rifle_empty
 Reload_Group/reload_bolt_action_rifle_load
+Reload_Group/reload_bolt_action_rifle_load_stripperclip
 Reload_Group/reload_broomhandle
 Reload_Group/reload_broomhandle_onehand
 Reload_Group/reload_close
@@ -2592,6 +2606,7 @@ action/Emotes/arm_wrestle/arm_wrestle_countdown
 action/Emotes/arm_wrestle/arm_wrestle_enter
 action/Emotes/arm_wrestle/arm_wrestle_exit
 action/Emotes/arm_wrestle/arm_wrestle_idle
+action/Emotes/arm_wrestle/arm_wrestle_idle_taunt
 action/Emotes/arm_wrestle/arm_wrestle_lose
 action/Emotes/arm_wrestle/arm_wrestle_win
 action/Emotes/dom_chestbump_execute
@@ -2630,7 +2645,9 @@ action/Emotes/rock_paper_scissors/paper
 action/Emotes/rock_paper_scissors/partial_draw
 action/Emotes/rock_paper_scissors/partial_loss
 action/Emotes/rock_paper_scissors/partial_win
+action/Emotes/rock_paper_scissors/rock_3
 action/Emotes/rock_paper_scissors/rockpaperscissors_enter
+action/Emotes/rock_paper_scissors/rockpaperscissors_execute
 action/Emotes/rock_paper_scissors/rockpaperscissors_idle
 action/Emotes/rock_paper_scissors/scissors
 action/Emotes/rock_paper_scissors/win
@@ -3168,6 +3185,7 @@ base/States/Crawl/Crawl_1_2mps
 base/States/Crawl/Crawl_2_2mps
 base/States/Crawl/Crawl_Idle
 base/States/Engaged/4mps_engaged
+base/States/Engaged/4mps_engaged_old
 base/States/Engaged/7mps_engaged
 base/States/Engaged/Idle
 base/States/Engaged/turn_loop_idle
@@ -3323,7 +3341,9 @@ base/standing/idle/idle_survival_01
 base/standing/idle/idle_survival_02
 base/standing/idle/idle_survival_03
 base/standing/idle/idle_turn
+base/standing/idle/into_crouch_dismay
 base/standing/idle/into_crouch_survival
+base/standing/idle/outof_crouch_dismay
 base/standing/idle/outof_crouch_survival
 base/standing/idle_reach_01
 base/standing/idle_reach_02
@@ -3344,6 +3364,7 @@ base/standing/sprint_04
 base/standing/sprint_05
 base/standing/sprint_06
 base/standing/turn_in_place
+base/standing/turn_in_place_1
 base/standing/walk
 base/standing/walk_start
 base/standing/walk_suppressed
@@ -3385,6 +3406,7 @@ berserker_corpse_2
 billboard_pole_small_
 billboard_pole_small_01
 billboard_pole_small_light_01
+billboard_pole_triangle_medium_01
 bk2
 black_box_
 black_box_01
@@ -4095,6 +4117,8 @@ cities_berserker_corpse_01
 cities_bug_cluster_01
 cities_bug_cluster_02
 cities_bug_corpse_charger_02
+cities_bug_corpse_gore_pile_01
+cities_bug_corpse_gore_pile_02
 cities_bug_corpse_scavenger_01
 cities_bug_corpse_scavenger_claw
 cities_bug_corpse_scavenger_leg
@@ -4159,6 +4183,7 @@ cities_crater_01
 cities_crater_02
 cities_crater_03
 cities_crater_04
+cities_cy_ammocrate_big_stack_02
 cities_cy_ammocrate_stack_x2
 cities_cy_ammocrate_stack_x4
 cities_cy_barrel_01
@@ -4178,6 +4203,7 @@ cities_flood_light_02
 cities_forest_tree_01_gibs
 cities_forest_tree_02_gibs
 cities_lieutentant_corpse_01
+cities_male_civilian_corpse_01
 cities_male_industrial_corpse_
 cities_male_industrial_corpse_01
 cities_male_industrial_corpse_02
@@ -4231,9 +4257,16 @@ cities_spore_light_01_objective
 cities_spore_light_02
 cities_spore_light_02_objective
 cities_spore_light_02_objective1
+cities_statue_salute_broken_01
+cities_statue_salute_broken_02
+cities_statue_salute_broken_03
+cities_statue_salute_broken_04
 cities_trench_floor_01
 cities_trench_floor_1x2
 city_bug_spawner_shrieker_base
+city_bug_spawner_shrieker_bulb_01
+city_bug_spawner_shrieker_bulb_02
+city_bug_spawner_shrieker_bulb_03
 city_bug_spawner_shrieker_middle
 city_bug_spawner_shrieker_middle1
 city_bug_spawner_shrieker_middle2
@@ -4482,6 +4515,7 @@ concrete_barrier_5
 concrete_barrier_6
 confetti
 confetti_cannon
+confetti_scattered
 conscript_arm_
 conscript_arm_01
 conscript_arm_1
@@ -6933,6 +6967,7 @@ content/effects/materials/abstract/shockwave_distortion_swirl_01
 content/effects/materials/abstract/shockwave_ring_02
 content/effects/materials/abstract/shockwave_ring_02_lum
 content/effects/materials/abstract/shockwave_with_sparks_red_01
+content/effects/materials/abstract/stunray
 content/effects/materials/abstract/thruster_glow_striped
 content/effects/materials/abstract/translucent_ring_01
 content/effects/materials/beams/beacon_beam
@@ -7941,6 +7976,7 @@ content/effects/textures/smoke/smoke_streak_01
 content/effects/textures/smoke/smoke_thick_01
 content/effects/textures/smoke/smoke_thick_01_nrm
 content/effects/textures/smoke/smoke_thick_streaks_01
+content/effects/textures/smoke/smoke_thick_streaks_01_greyscale
 content/effects/textures/smoke/smoke_thick_streaks_02_data
 content/effects/textures/smoke/smoke_thin_02
 content/effects/textures/smoke_sand_cloud
@@ -37416,6 +37452,7 @@ content/fac_super_earth/tutorial/cha_tutorial_bot_extraction
 content/fac_super_earth/tutorial/cha_tutorial_bot_injury
 content/fac_super_earth/tutorial/cha_tutorial_bot_intro
 content/fac_super_earth/tutorial/cha_tutorial_bot_navigation
+content/fac_super_earth/tutorial/cha_tutorial_bot_onboarding
 content/fac_super_earth/tutorial/cha_tutorial_bot_outposts
 content/fac_super_earth/tutorial/cha_tutorial_bot_stratagems
 content/fac_super_earth/tutorial/cha_tutorial_bot_weapons
@@ -45622,6 +45659,7 @@ cy_fence_3x2
 cy_filling_station
 cy_filling_station_barrel
 cy_filling_station_barrel1
+cy_freighter_space_battle
 cy_freighter_space_battle_crash
 cy_freighter_space_battle_idle
 cy_freighter_space_battle_warp
@@ -46154,13 +46192,22 @@ extra_screen_05
 extra_screen_06
 extra_screen_07
 extra_screen_08
+extra_screen_08_laptop_version
 extract
 extract_civilians_rescue_point_test_marker
 eyes_random
 factory_cy_trench_wall_3m_x2
 factory_cy_trench_wall_3m_x4
 factory_cy_trench_wall_3m_x6
+factory_cy_trench_wall_medium_3m_x2
+factory_cy_trench_wall_medium_3m_x4
+factory_road_embankment_rock_01
+factory_road_embankment_rock_02
 factory_trench_wall_3m_01
+factory_trench_wall_medium_3m_01
+factory_trench_wall_medium_3m_135degree_01
+factory_trench_wall_medium_3m_slope_left_01
+factory_trench_wall_medium_pillar_01
 factory_trench_wall_pillar_01
 faf_missile_launcher_marker
 feed/feed_1
@@ -46423,8 +46470,23 @@ fwd
 fwd_lft
 fwd_right
 fxaa
+g_cities_street_planter_100x100_1a
+g_cities_street_planter_100x100_1b
+g_cities_street_planter_200x100_1b
+g_cities_street_planter_200x200_1a
+g_cities_street_planter_200x200_1b
+g_cities_street_planter_400x100_1a
+g_cities_street_planter_400x100_1b
+g_cities_street_planter_400x100_2a
+g_cities_street_planter_400x100_2b
+g_cities_street_planter_400x200_1a
+g_cities_street_planter_400x200_1b
+g_cities_street_planter_400x200_2a
+g_cities_street_planter_400x200_2b
 g_cities_streetlight_800_01a
+g_cities_streetlight_800_01a_malfunctioning
 g_cities_streetlight_800m_01a
+g_cities_streetlight_800m_01a_malfunctioning
 g_platform_kit_floor_8m8m
 g_street_bench_250x100_1a
 g_street_bench_250x100_1a1
@@ -46606,6 +46668,9 @@ generic_debris_medium_6
 generic_debris_medium_7
 generic_debris_medium_8
 generic_debris_meshparticles
+generic_debris_meshparticles1
+generic_debris_meshparticles2
+generic_debris_meshparticles3
 generic_debris_mix
 generic_debris_mix1
 generic_debris_mix10
@@ -47367,6 +47432,10 @@ il_cable_greeble_
 il_cable_greeble_01
 il_cable_greeble_02
 il_cable_greeble_03
+il_cable_greeble_bottom_01_merged
+il_cable_greeble_bottom_02_merged
+il_cable_greeble_side_01_merged
+il_cable_greeble_side_02_merged
 il_cable_root_01
 il_cable_root_02
 il_cable_root_03
@@ -48471,9 +48540,11 @@ packages/content/cy_factory_world_convoy_assault
 packages/content/cy_factory_world_destroy_airbase
 packages/content/cy_factory_world_destroy_ammo
 packages/content/cy_factory_world_destroy_control_tower
+packages/content/cy_factory_world_destroy_det_tower
 packages/content/cy_factory_world_destroy_detector_tower
 packages/content/cy_factory_world_destroy_fuel
 packages/content/cy_factory_world_destroy_gunship
+packages/content/cy_factory_world_destroy_strat_block
 packages/content/cy_factory_world_destroy_stratagem_blocker
 packages/content/cy_factory_world_mortar_emplacement
 packages/content/cy_factory_world_orbital_cannon
@@ -49532,6 +49603,7 @@ packages/generated/deltas/marksmanrifle_extended_magazine
 packages/generated/deltas/marksmanrifle_short_magazine
 packages/generated/deltas/marksmanrifle_standard_magazine
 packages/generated/deltas/mid_power_scope
+packages/generated/deltas/mid_power_scope_reversed
 packages/generated/deltas/muzzle_10g_duckbill
 packages/generated/deltas/muzzle_10g_full_choke
 packages/generated/deltas/muzzle_10g_half_choke
@@ -52784,10 +52856,13 @@ se_chainfence_wall_half_broken
 se_cities_destroyed_car_01
 se_cities_destroyed_car_04
 se_cities_destroyed_car_05
+se_city_adboard_asset_1000x400_01a
+se_city_adboard_asset_1200x400_01a
 se_city_adboard_asset_400x400_01b
 se_city_adboard_asset_400x400_01c
 se_city_adboard_asset_800x400_01c
 se_city_info_stand_med_01a
+se_city_side_adboard_large_01a
 se_colony_curb_22x22
 se_colony_curb_22x54
 se_colony_curb_22x86
@@ -52924,6 +52999,7 @@ se_sign_warning_restricted_area_2
 se_sign_warning_shuttle_extraction_01
 se_tutorial_wall_half_01
 se_tutorial_wall_half_03
+se_tutorial_wall_pillar_half_01
 se_wall_pillar
 se_wall_tall
 se_wallbig_buttress
@@ -53087,6 +53163,9 @@ small_pipes_over_connection
 smoke_plume_dark_medium_
 smoke_plume_dark_medium_01
 smoke_plume_dark_medium_02
+smoke_plume_thin_dark_embers_01
+smoke_plume_thin_dark_embers_02
+smoke_plume_thin_dark_embers_03
 smoke_spray_plume_01
 smoke_venting_sideways_y
 smoke_venting_sideways_y1
@@ -53114,6 +53193,7 @@ soldier_corpse_1
 soldier_corpse_2
 sort_environment_particles:far
 sort_environment_particles:near
+sort_environment_particles:vista
 space_backdrop_cubemap
 space_backdrop_cubemap:skybox_effect_enabled
 space_backdrop_cubemap:skybox_effect_enabled:omni_directional_skybox_effect
@@ -53218,6 +53298,7 @@ stair_carpet
 stairs
 stairs_platform_01
 stairs_platform_01_metal_platform
+standard_angledforegrip
 standard_flashlight_pistol_nolight
 standard_pistol
 standard_verticalgrip
@@ -53495,6 +53576,7 @@ tutorial_death_trench_wall_02
 tutorial_death_trench_wall_03
 tutorial_death_trench_wall_04
 tutorial_death_trench_wall_1
+tutorial_intro_section_floor_01
 tutorial_spawn_point_marker_cape_room
 tutorial_spawn_point_marker_cryo_rocket
 tutorial_spawn_point_marker_death_trench
@@ -53505,6 +53587,7 @@ tutorial_spawn_point_marker_resupply
 tutorial_spawn_point_marker_sprint_corridor
 tutorial_spawn_point_marker_zoo_1
 tutorial_spawn_point_marker_zoo_3
+tutorial_sprint_section_floor_01
 tutorial_trigger_area
 tutorial_trigger_area_obstacle_climb_zone
 tutorial_trigger_area_obstacle_crawl
@@ -53515,6 +53598,7 @@ twist_right
 twist_right_revert
 ui_3d_blend_bloom
 ui_3d_bright_pass
+ui_3d_filtering
 unburrow
 undeploy
 undeployed
@@ -53801,3 +53885,4 @@ zone_material_input_clear
 zones_utility:clear
 zones_utility:composit
 zones_utility:composit:min_blend
+zones_utility:compress
