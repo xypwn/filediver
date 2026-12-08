@@ -97,10 +97,7 @@ type rawUnitCustomizationSettings struct {
 	CollectionType       UnitCustomizationCollectionType
 	ObjectName           uint32
 	SkinName             uint32
-	_                    [4]uint8
-	UIStrOffset          int64
 	CategoryType         UnitCustomizationCollectionCategoryType
-	_                    [4]uint8
 	SkinsOffset          uint64
 	SkinsCount           uint64
 	ShowroomOffset       mgl32.Vec3
@@ -135,7 +132,6 @@ type UnitCustomizationSettings struct {
 	CollectionType       UnitCustomizationCollectionType         `json:"collection_type"`
 	ObjectName           string                                  `json:"object_name"`
 	SkinName             string                                  `json:"skin_name"`
-	UIStr                string                                  `json:"ui_str"`
 	CategoryType         UnitCustomizationCollectionCategoryType `json:"category_type"`
 	Skins                []UnitCustomizationSetting              `json:"skins,omitempty"`
 	ShowroomOffset       mgl32.Vec3                              `json:"showroom_offset"`
@@ -190,7 +186,6 @@ type rawUnitCustomizationSetting struct {
 	AddPath              stingray.Hash
 	Name                 uint32
 	_                    [4]byte
-	UIStrOffset          int64
 	Thumbnail            stingray.Hash
 	UIWidgetColorsOffset uint64
 	UIWidgetColorsCount  uint64
@@ -199,7 +194,6 @@ type rawUnitCustomizationSetting struct {
 type UnitCustomizationSetting struct {
 	Name           string                     `json:"name"`
 	DebugName      string                     `json:"debug_name"`
-	UIStr          string                     `json:"ui_str"`
 	ID             stingray.ThinHash          `json:"id"`
 	AddPath        stingray.Hash              `json:"add_path"`
 	Archive        stingray.Hash              `json:"archive"`
@@ -494,6 +488,10 @@ func ParseUnitCustomizationSettings(getResource GetResourceFunc, stringmap map[u
 			return nil, fmt.Errorf("read rawSettings: %v", err)
 		}
 
+		if rawSettings.SkinsCount > 5000 {
+			return nil, fmt.Errorf("skins count too high: %x", rawSettings.SkinsCount)
+		}
+
 		rawSettingsSlice := make([]rawUnitCustomizationSetting, rawSettings.SkinsCount)
 		_, err := r.Seek(base+int64(rawSettings.SkinsOffset), io.SeekStart)
 		if err != nil {
@@ -519,14 +517,6 @@ func ParseUnitCustomizationSettings(getResource GetResourceFunc, stringmap map[u
 			terminator := bytes.IndexByte(debugNameBytes, 0)
 			if terminator != -1 {
 				skin.DebugName = string(debugNameBytes[:terminator])
-			}
-
-			if rawSkin.UIStrOffset > 0 {
-				uiStrBytes := unitCustomizationSettings[base+int64(rawSkin.UIStrOffset):]
-				terminator := bytes.IndexByte(uiStrBytes, 0)
-				if terminator != -1 {
-					skin.UIStr = string(uiStrBytes[:terminator])
-				}
 			}
 
 			skin.UIWidgetColors = make([]mgl32.Vec3, rawSkin.UIWidgetColorsCount)
@@ -612,21 +602,12 @@ func ParseUnitCustomizationSettings(getResource GetResourceFunc, stringmap map[u
 		if !ok {
 			parentCollectionStr = strconv.FormatUint(uint64(rawSettings.ParentCollectionStr), 16)
 		}
-		var uiStr string
-		if rawSettings.UIStrOffset > 0 {
-			uiStrBytes := unitCustomizationSettings[base+int64(rawSettings.UIStrOffset):]
-			terminator := bytes.IndexByte(uiStrBytes, 0)
-			if terminator != -1 {
-				uiStr = string(uiStrBytes[:terminator])
-			}
-		}
 		toReturn = append(toReturn, UnitCustomizationSettings{
 			ParentCollectionStr:  parentCollectionStr,
 			ParentCollectionType: rawSettings.ParentCollectionType,
 			CollectionType:       rawSettings.CollectionType,
 			ObjectName:           objectName,
 			SkinName:             skinName,
-			UIStr:                uiStr,
 			CategoryType:         rawSettings.CategoryType,
 			Skins:                skins,
 			ShowroomOffset:       rawSettings.ShowroomOffset,

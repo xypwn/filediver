@@ -1208,6 +1208,12 @@ ShadingEnvironmentEntitySettings
 SubregionOverrideEntry
 WarPlanetRegionItemComponent
 ZoneDeltaSettings
+WeaponAmmoPoolType
+WeaponFunctionOverrides
+LevelGenerationTagContainer
+GenerationVariationClearingSettings
+GenerationVariationSettings
+SubRegionOverrideType
 
 // ======== Enums and Values ========
 HelldiverCustomizationPassiveBonus

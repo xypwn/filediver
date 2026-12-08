@@ -127,39 +127,32 @@ type DeathAnimationSound struct {
 }
 
 type HealthComponent struct {
-	Health                           int32   // Max health
-	HeathChangerate                  float32 // How the health changes when not wounded, units per second
-	HealthChangerateDisabled         uint8   // [bool]If the regeneration is disabled
-	_                                [3]uint8
-	HeathChangerateCooldown          float32 // How long after taking any damage to wait until we start regenerating.
-	RegenerationSegments             uint32  // The number of segments for regeneration.
-	RegenerationChangerate           float32 // How health changes in regeneration, units per seconds
-	Constitution                     int32   // Negative health (after health is depleted the constitution ticks down until entity is dead)
-	ConstitutionChangerate           float32 // The rate at which health is changed in constitution, units per second
-	ConstitutionDisablesInteractions uint8   // [bool]Should interactions be disabled when this goes into constitution
-	_                                [3]uint8
-	ZoneBleedoutChangerate           float32       // The rate at which health is changed in constitution for zones, units per second
-	Size                             enum.UnitSize // The size category of the unit, this is used for systems such as the gib system. Small = Humansized, Medium = Bug Warrior sized, Large = Tunneler, Massive = Even larger
-	Mass                             float32       // The mass of the unit, this is used for systems such as vehicle collision damage calculations, when the unit is relying on a static or keyframed body.
-	KillScore                        uint32        // The score to accumulate when killing this.
-	Wounded                          WoundedState  // The effect wounds has on this character
-	_                                [4]uint8
+	Health                           int32              // Max health
+	HeathChangerate                  float32            // How the health changes when not wounded, units per second
+	HealthChangerateCooldown         float32            // How long after taking any damage to wait until we start regenerating.
+	RegenerationSegments             uint32             // The number of segments for regeneration.
+	RegenerationChangerate           float32            // How health changes in regeneration, units per seconds
+	Constitution                     int32              // Negative health (after health is depleted the constitution ticks down until entity is dead)
+	ConstitutionChangerate           float32            // The rate at which health is changed in constitution, units per second
+	ZoneBleedoutChangerate           float32            // The rate at which health is changed in constitution for zones, units per second
+	Size                             enum.UnitSize      // The size category of the unit, this is used for systems such as the gib system. Small = Humansized, Medium = Bug Warrior sized, Large = Tunneler, Massive = Even larger
+	Mass                             float32            // The mass of the unit, this is used for systems such as vehicle collision damage calculations, when the unit is relying on a static or keyframed body.
+	KillScore                        uint32             // The score to accumulate when killing this.
+	Wounded                          WoundedState       // The effect wounds has on this character
+	HealthChangerateDisabled         uint8              // [bool]If the regeneration is disabled
+	ConstitutionDisablesInteractions uint8              // [bool]Should interactions be disabled when this goes into constitution
+	UnknownBool1                     uint8              // name length 22
+	TriggerDeathSoundsOnRemove       uint8              // [bool]Should this entity trigger death sounds if it gets removed?
 	DefaultDamageableZoneInfo        DamageableZoneInfo // Contains information about default damage zone, which is used if no specific damage zone was hit
 	DamageableZones                  [38]DamageableZone // Contains all damage zones for the entity.
-	UnknownBool1                     uint8              // name length 22
-	_                                [3]uint8
 	ElementDamageValues              [4]ElementDamage
-	Decay                            DecaySettings         // At least mode is required, for regular, more info may be needed
-	DeathSoundIDs                    [10]stingray.ThinHash // [wwise]Sounds to trigger when the entity experiences real death.
-	TriggerDeathSoundsOnRemove       uint8                 // [bool]Should this entity trigger death sounds if it gets removed?
-	_                                [3]uint8
-	OnHitEffect                      EffectSetting          // Particle effect to play when the entity gets hit by damage that is not dps.
-	WhileLivingEffect                [2]ActiveEffectSetting // Particle effects to play while the entity lives and is destroyed on death.
-	OnDeathEffect                    EffectSetting          // Particle effect to play when the entity dies.
-	BledToDeathEffect                EffectSetting          // Particle effect to play when the entity dies from bleeding out(cancels out the on_death_effect in that case).
-	UnknownEffect                    EffectSetting          // Unknown, 27 char long name
-	RequireDemolition                uint8                  // [bool]Does this entity require demolition damage to be damaged?
-	_                                [3]uint8
+	Decay                            DecaySettings                // At least mode is required, for regular, more info may be needed
+	DeathSoundIDs                    [10]stingray.ThinHash        // [wwise]Sounds to trigger when the entity experiences real death.
+	OnHitEffect                      EffectSetting                // Particle effect to play when the entity gets hit by damage that is not dps.
+	WhileLivingEffect                [2]ActiveEffectSetting       // Particle effects to play while the entity lives and is destroyed on death.
+	OnDeathEffect                    EffectSetting                // Particle effect to play when the entity dies.
+	BledToDeathEffect                EffectSetting                // Particle effect to play when the entity dies from bleeding out(cancels out the on_death_effect in that case).
+	UnknownEffect                    EffectSetting                // Unknown, 27 char long name
 	DownedAnim                       stingray.ThinHash            // [string]Animation event that gets called when entering constitution.
 	DeadAnim                         stingray.ThinHash            // [string]Animation event that gets called when entering death.
 	UnknownFloat1                    float32                      // Not sure, 31 char long name
@@ -174,18 +167,18 @@ type HealthComponent struct {
 	UnknownVisibilityGroupHashes2    [4]stingray.ThinHash         // 29 char name, same as OnDead(Show/Hide)VisibilityGroup
 	UnknownDeathDestructionHash      stingray.ThinHash            // 26 char name, same as OnDeathDestructionLevel
 	OnDeathDestructionLevel          enum.DestructionTemplateType // If this unit dies from the health component, then apply this level of destrction to itself from the destruction system
+	DeathPropagation                 enum.DeathPropagation        // If this unit dies, It'll propagate the death to the selected inheritance direction selected in this field.
+	UnknownHashArray                 [4]stingray.ThinHash         // Name length 17 chars
+	UnknownFloat2                    float32                      // Name length 28 chars
+	DeathAnimationSounds             [8]DeathAnimationSound       // Name length 22 chars
+	UnknownThinHash                  stingray.ThinHash            // Name length 19 chars
+	UnknownBool3                     uint8                        // Name length 18 chars
+	UnknownBool4                     uint8                        // Name length 30 chars
+	UnknownBool5                     uint8                        // Name length 21 chars
+	RequireDemolition                uint8                        // [bool]Does this entity require demolition damage to be damaged?
 	CanDieNaturally                  uint8                        // [bool]Normally if a unit takes enough damage, they'll die. If this is disabled, it will only go down to constitution and needs to be killed via outside forces, such as behavior.
-	_                                [3]uint8
-	DeathPropagation                 enum.DeathPropagation // If this unit dies, It'll propagate the death to the selected inheritance direction selected in this field.
-	UnknownHashArray                 [4]stingray.ThinHash  // Name length 17 chars
-	UnknownBool2                     uint8                 // Name length 33 chars
-	_                                [3]uint8
-	UnknownFloat2                    float32 // Name length 28 chars
-	UnknownBool3                     uint8   // Name length 18 chars
-	UnknownBool4                     uint8   // Name length 30 chars
-	_                                [2]uint8
-	DeathAnimationSounds             [8]DeathAnimationSound // Name length 22 chars
-	UnknownThinHash                  stingray.ThinHash      // Name length 19 chars
+	UnknownBool2                     uint8                        // Name length 33 chars
+	_                                [7]uint8
 }
 
 type SimpleHealthEventTrigger struct {
@@ -276,7 +269,7 @@ type SimpleHealthComponent struct {
 	Health                           int32                        `json:"health"`                             // Max health
 	HeathChangerate                  float32                      `json:"heath_changerate"`                   // How the health changes when not wounded, units per second
 	HealthChangerateDisabled         bool                         `json:"health_changerate_disabled"`         // [bool]If the regeneration is disabled
-	HeathChangerateCooldown          float32                      `json:"heath_changerate_cooldown"`          // How long after taking any damage to wait until we start regenerating.
+	HealthChangerateCooldown         float32                      `json:"heath_changerate_cooldown"`          // How long after taking any damage to wait until we start regenerating.
 	RegenerationSegments             uint32                       `json:"regeneration_segments"`              // The number of segments for regeneration.
 	RegenerationChangerate           float32                      `json:"regeneration_changerate"`            // How health changes in regeneration, units per seconds
 	Constitution                     int32                        `json:"constitution"`                       // Negative health (after health is depleted the constitution ticks down until entity is dead)
@@ -321,6 +314,7 @@ type SimpleHealthComponent struct {
 	UnknownFloat2                    float32                      `json:"unknown_float2"`                     // Name length 28 chars
 	UnknownBool3                     bool                         `json:"unknown_bool3"`                      // Name length 18 chars
 	UnknownBool4                     bool                         `json:"unknown_bool4"`                      // Name length 30 chars
+	UnknownBool5                     bool                         `json:"unknown_bool5"`                      // Name length 30 chars
 	DeathAnimationSounds             []SimpleDeathAnimationSound  `json:"death_animation_sounds,omitempty"`   // Name length 22 chars
 	UnknownThinHash                  string                       `json:"unknown_thinhash"`                   // Name length 19 chars
 }
@@ -407,7 +401,7 @@ func (w HealthComponent) ToSimple(lookupHash HashLookup, lookupThinHash ThinHash
 		Health:                           w.Health,
 		HeathChangerate:                  w.HeathChangerate,
 		HealthChangerateDisabled:         w.HealthChangerateDisabled != 0,
-		HeathChangerateCooldown:          w.HeathChangerateCooldown,
+		HealthChangerateCooldown:         w.HealthChangerateCooldown,
 		RegenerationSegments:             w.RegenerationSegments,
 		RegenerationChangerate:           w.RegenerationChangerate,
 		Constitution:                     w.Constitution,
@@ -452,6 +446,7 @@ func (w HealthComponent) ToSimple(lookupHash HashLookup, lookupThinHash ThinHash
 		UnknownBool3:                     w.UnknownBool3 != 0,
 		UnknownFloat2:                    w.UnknownFloat2,
 		UnknownBool4:                     w.UnknownBool4 != 0,
+		UnknownBool5:                     w.UnknownBool5 != 0,
 		DeathAnimationSounds:             deathAnimationSounds,
 		UnknownThinHash:                  lookupThinHash(w.UnknownThinHash),
 	}
