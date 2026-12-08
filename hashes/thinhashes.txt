@@ -51241,3 +51241,4 @@ tutorial_cape_room_wall_01
 tutorial_cape_room_wall_02
 wasp_grenade
 water_visuals
+g_knife_sting_sheath
