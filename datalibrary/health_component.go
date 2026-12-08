@@ -27,6 +27,7 @@ type DamageableZoneInfo struct {
 	OnDeadEffect                       EffectSetting     // Particle effect to play when this damage zone dies
 	OnDownedEffect                     EffectSetting     // Particle effect to play when this damage zone gets downed.
 	ZoneName                           stingray.ThinHash // [string]The name of this zone
+	ZoneId                             stingray.ThinHash // Unknown
 	OnDeadScriptEvent                  stingray.ThinHash // [string]The script event to trigger when this damage zone dies.
 	OnDeadAnimationEvent               stingray.ThinHash // [string]The animation event to trigger when this damage zone dies.
 	OnDeadUnknownEvent                 stingray.ThinHash // Some event grouped with other on dead events with a name length of 31 chars.
@@ -71,6 +72,7 @@ type DamageableZoneInfo struct {
 	CausesDeathOnDeath                 uint8 // [bool]If this is true, the death of this zone triggers the immediate death of the entity.
 	_                                  [3]uint8
 	AffectsMainHealth                  float32               // As a multiplier between 0-1, this damage only affects the health pool of the damageable zone itself, not the entity's main health.
+	UnkFloat3                          float32               // name length 29
 	ChildZones                         [16]stingray.ThinHash // [string]The name of the zones that are children to this zone.
 	KillChildrenOnDeath                uint8                 // [bool]If true, when this damageable zone dies we will kill all of it's child damageable zones as well.
 	RegenerationEnabled                uint8                 // [bool]If true, this damage zone will regenerate when the health components regeneration cooldown isn't active.
@@ -80,7 +82,8 @@ type DamageableZoneInfo struct {
 	UnknownFloat2                      float32               // idk, 28 chars long
 	OnDeadDisableAllActors             uint8                 // [bool]If true, we disable all actors in this damage zone as it dies.
 	UnknownBool                        uint8                 // idk, 23 chars long
-	_                                  [2]uint8
+	UnknownBool4                       uint8                 // idk, 23 chars long
+	_                                  [1]uint8
 	ExplosionVerificationMode          enum.ExplosionVerificationMode // Defines when explosions are verified by raycast.
 	MainHealthAffectCappedByZoneHealth uint8                          // [bool]If true, the main health contribution is capped by the health + constitutiuon of the damage zone. Should be true for zones that can be gibbed/dismembered.
 	_                                  [3]uint8
@@ -92,7 +95,10 @@ type DamageableZoneInfo struct {
 	UnknownFloat3                      float32               // Unknown, 30 chars long
 	UnknownBool2                       uint8                 // Unknown, 9 chars long
 	UnknownBool3                       uint8                 // Unknown, 14 chars long
-	_                                  [6]uint8
+	_                                  [2]uint8
+	UnknownHash2                       stingray.ThinHash // name length 25
+	UnknownHash3                       stingray.ThinHash // name length 25
+	_                                  [4]uint8
 }
 
 type DamageableZone struct {
@@ -194,6 +200,7 @@ type SimpleDamageableZoneInfo struct {
 	OnDeadEffect                       SimpleEffectSetting            `json:"on_dead_effect"`                           // Particle effect to play when this damage zone dies
 	OnDownedEffect                     SimpleEffectSetting            `json:"on_downed_effect"`                         // Particle effect to play when this damage zone gets downed.
 	ZoneName                           string                         `json:"zone_name"`                                // [string]The name of this zone
+	ZoneId                             string                         `json:"zone_id"`                                  // [string]The zone's id
 	OnDeadScriptEvent                  string                         `json:"on_dead_script_event"`                     // [string]The script event to trigger when this damage zone dies.
 	OnDeadAnimationEvent               string                         `json:"on_dead_animation_event"`                  // [string]The animation event to trigger when this damage zone dies.
 	OnDeadUnknownEvent                 string                         `json:"on_dead_unknown_event"`                    // Some event grouped with other on dead events with a name length of 31 chars.
@@ -231,6 +238,7 @@ type SimpleDamageableZoneInfo struct {
 	CausesDownedOnDeath                bool                           `json:"causes_downed_on_death"`                   // [bool]If this is true, the death of this zone puts the entity in constitution.
 	CausesDeathOnDeath                 bool                           `json:"causes_death_on_death"`                    // [bool]If this is true, the death of this zone triggers the immediate death of the entity.
 	AffectsMainHealth                  float32                        `json:"affects_main_health"`                      // As a multiplier between 0-1, this damage only affects the health pool of the damageable zone itself, not the entity's main health.
+	UnkFloat3                          float32                        `json:"unk_float_3"`                              // As a multiplier between 0-1, this damage only affects the health pool of the damageable zone itself, not the entity's main health.
 	ChildZones                         []string                       `json:"child_zones"`                              // [string]The name of the zones that are children to this zone.
 	KillChildrenOnDeath                bool                           `json:"kill_children_on_death"`                   // [bool]If true, when this damageable zone dies we will kill all of it's child damageable zones as well.
 	RegenerationEnabled                bool                           `json:"regeneration_enabled"`                     // [bool]If true, this damage zone will regenerate when the health components regeneration cooldown isn't active.
@@ -240,6 +248,7 @@ type SimpleDamageableZoneInfo struct {
 	UnknownFloat2                      float32                        `json:"unknown_float2"`                           // idk, 28 chars long
 	OnDeadDisableAllActors             bool                           `json:"on_dead_disable_all_actors"`               // [bool]If true, we disable all actors in this damage zone as it dies.
 	UnknownBool                        bool                           `json:"unknown_bool"`                             // idk, 23 chars long
+	UnknownBool4                       bool                           `json:"unknown_bool4"`                            // idk, 23 chars long
 	ExplosionVerificationMode          enum.ExplosionVerificationMode `json:"explosion_verification_mode"`              // Defines when explosions are verified by raycast.
 	MainHealthAffectCappedByZoneHealth bool                           `json:"main_health_affect_capped_by_zone_health"` // [bool]If true, the main health contribution is capped by the health + constitutiuon of the damage zone. Should be true for zones that can be gibbed/dismembered.
 	HitEffectReceiverType              enum.HitEffectReceiverType     `json:"hit_effect_receiver_type"`                 // The type of hit effect to play when the zone gets hit. If this is set to HitEffectReceiverType_Count, it will assume the hit effect of the HitEffectComponent.
@@ -249,6 +258,8 @@ type SimpleDamageableZoneInfo struct {
 	UnknownFloat3                      float32                        `json:"unknown_float3"`                           // Unknown, 30 chars long
 	UnknownBool2                       bool                           `json:"unknown_bool2"`                            // Unknown, 9 chars long
 	UnknownBool3                       bool                           `json:"unknown_bool3"`                            // Unknown, 14 chars long
+	UnknownHash2                       string                         `json:"unknown_hash2"`                            // Unknown, 31 chars long
+	UnknownHash3                       string                         `json:"unknown_hash3"`                            // Unknown, 31 chars long
 }
 
 type SimpleDamageableZone struct {
@@ -457,6 +468,9 @@ func (z DamageableZoneInfo) ToSimple(lookupHash HashLookup, lookupThinHash ThinH
 
 	healthEventTriggers := make([]SimpleHealthEventTrigger, 0)
 	for _, trigger := range z.HealthEventTriggers {
+		if trigger.HealthPercent == 0 && trigger.EventName.Value == 0x0 {
+			continue
+		}
 		healthEventTriggers = append(healthEventTriggers, SimpleHealthEventTrigger{
 			HealthPercent:     trigger.HealthPercent,
 			EventName:         lookupThinHash(trigger.EventName),
@@ -470,6 +484,7 @@ func (z DamageableZoneInfo) ToSimple(lookupHash HashLookup, lookupThinHash ThinH
 		OnDeadEffect:                       z.OnDeadEffect.ToSimple(lookupHash, lookupThinHash),
 		OnDownedEffect:                     z.OnDownedEffect.ToSimple(lookupHash, lookupThinHash),
 		ZoneName:                           lookupThinHash(z.ZoneName),
+		ZoneId:                             lookupThinHash(z.ZoneId),
 		OnDeadScriptEvent:                  lookupThinHash(z.OnDeadScriptEvent),
 		OnDeadAnimationEvent:               lookupThinHash(z.OnDeadAnimationEvent),
 		OnDeadUnknownEvent:                 lookupThinHash(z.OnDeadUnknownEvent),
@@ -507,6 +522,7 @@ func (z DamageableZoneInfo) ToSimple(lookupHash HashLookup, lookupThinHash ThinH
 		CausesDownedOnDeath:                z.CausesDownedOnDeath != 0,
 		CausesDeathOnDeath:                 z.CausesDeathOnDeath != 0,
 		AffectsMainHealth:                  z.AffectsMainHealth,
+		UnkFloat3:                          z.UnkFloat3,
 		ChildZones:                         childZones,
 		KillChildrenOnDeath:                z.KillChildrenOnDeath != 0,
 		RegenerationEnabled:                z.RegenerationEnabled != 0,
@@ -516,6 +532,7 @@ func (z DamageableZoneInfo) ToSimple(lookupHash HashLookup, lookupThinHash ThinH
 		UnknownFloat2:                      z.UnknownFloat2,
 		OnDeadDisableAllActors:             z.OnDeadDisableAllActors != 0,
 		UnknownBool:                        z.UnknownBool != 0,
+		UnknownBool4:                       z.UnknownBool4 != 0,
 		ExplosionVerificationMode:          z.ExplosionVerificationMode,
 		MainHealthAffectCappedByZoneHealth: z.MainHealthAffectCappedByZoneHealth != 0,
 		HitEffectReceiverType:              z.HitEffectReceiverType,
@@ -525,6 +542,8 @@ func (z DamageableZoneInfo) ToSimple(lookupHash HashLookup, lookupThinHash ThinH
 		UnknownFloat3:                      z.UnknownFloat3,
 		UnknownBool2:                       z.UnknownBool2 != 0,
 		UnknownBool3:                       z.UnknownBool3 != 0,
+		UnknownHash2:                       lookupThinHash(z.UnknownHash2),
+		UnknownHash3:                       lookupThinHash(z.UnknownHash3),
 	}
 }
 
