@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
 	"reflect"
 	"runtime/pprof"
@@ -252,7 +253,7 @@ Options:`)
 	if *optInclArchives != "" {
 		split := strings.Split(*optInclArchives, ",")
 		for _, archive := range split {
-			hash, err := stingray.ParseHashLax(archive)
+			hash, err := stingray.ParseOrSum(archive)
 			if err != nil {
 				prt.Fatalf("parsing archive name: %v", err)
 			}
@@ -715,7 +716,11 @@ Options:`)
 			for _, key := range []string{"unit", "geometry_group", "material", "speedtree", "level"} {
 				name := "combined_" + key
 				if optInclArchives != nil && len(*optInclArchives) > 0 {
-					name = fmt.Sprintf("%s_%s", strings.ReplaceAll(*optInclArchives, ",", "_"), key)
+					archives := strings.Split(*optInclArchives, ",")
+					for i := range archives {
+						archives[i] = path.Base(archives[i])
+					}
+					name = fmt.Sprintf("%s_%s", strings.Join(archives, "_"), key)
 				}
 				var format string
 				switch key {
