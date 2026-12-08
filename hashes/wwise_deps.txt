@@ -10,6 +10,7 @@ content/audio/bots_colony_spawner
 content/audio/bots_devastator
 content/audio/bots_dropship
 content/audio/bots_fabricator
+content/audio/bots_fighter
 content/audio/bots_gunship
 content/audio/bots_hulk
 content/audio/bots_interceptor
@@ -19,6 +20,7 @@ content/audio/bots_tank
 content/audio/bp/Mission_Civilian_VO
 content/audio/bp/Mission_SEAF_VO
 content/audio/bp/Radio_Admiral_VO
+content/audio/bp/Radio_Buzzard_Pilot_VO
 content/audio/bp/Radio_Eagle_Pilot_VO
 content/audio/bp/Radio_Extraction_Pilot_VO
 content/audio/bp/Radio_Mission_Control_VO
@@ -56,6 +58,7 @@ content/audio/bull_machine_pistol
 content/audio/cn/Mission_Civilian_VO
 content/audio/cn/Mission_SEAF_VO
 content/audio/cn/Radio_Admiral_VO
+content/audio/cn/Radio_Buzzard_Pilot_VO
 content/audio/cn/Radio_Eagle_Pilot_VO
 content/audio/cn/Radio_Extraction_Pilot_VO
 content/audio/cn/Radio_Mission_Control_VO
@@ -76,11 +79,13 @@ content/audio/cn/helldiver_soldier_female2_VO
 content/audio/cn/helldiver_soldier_male1_VO
 content/audio/cricket_pistol
 content/audio/cutscenes_sfx
+content/audio/cyborg_dog
 content/audio/cyborg_elite
 content/audio/cyborg_siegeengine
 content/audio/de/Mission_Civilian_VO
 content/audio/de/Mission_SEAF_VO
 content/audio/de/Radio_Admiral_VO
+content/audio/de/Radio_Buzzard_Pilot_VO
 content/audio/de/Radio_Eagle_Pilot_VO
 content/audio/de/Radio_Extraction_Pilot_VO
 content/audio/de/Radio_Mission_Control_VO
@@ -124,6 +129,7 @@ content/audio/env_teleporter
 content/audio/es/Mission_Civilian_VO
 content/audio/es/Mission_SEAF_VO
 content/audio/es/Radio_Admiral_VO
+content/audio/es/Radio_Buzzard_Pilot_VO
 content/audio/es/Radio_Eagle_Pilot_VO
 content/audio/es/Radio_Extraction_Pilot_VO
 content/audio/es/Radio_Mission_Control_VO
@@ -166,6 +172,7 @@ content/audio/foley_seafs
 content/audio/fr/Mission_Civilian_VO
 content/audio/fr/Mission_SEAF_VO
 content/audio/fr/Radio_Admiral_VO
+content/audio/fr/Radio_Buzzard_Pilot_VO
 content/audio/fr/Radio_Eagle_Pilot_VO
 content/audio/fr/Radio_Extraction_Pilot_VO
 content/audio/fr/Radio_Mission_Control_VO
@@ -223,6 +230,7 @@ content/audio/intro_logos
 content/audio/it/Mission_Civilian_VO
 content/audio/it/Mission_SEAF_VO
 content/audio/it/Radio_Admiral_VO
+content/audio/it/Radio_Buzzard_Pilot_VO
 content/audio/it/Radio_Eagle_Pilot_VO
 content/audio/it/Radio_Extraction_Pilot_VO
 content/audio/it/Radio_Mission_Control_VO
@@ -244,6 +252,7 @@ content/audio/it/helldiver_soldier_male1_VO
 content/audio/jp/Mission_Civilian_VO
 content/audio/jp/Mission_SEAF_VO
 content/audio/jp/Radio_Admiral_VO
+content/audio/jp/Radio_Buzzard_Pilot_VO
 content/audio/jp/Radio_Eagle_Pilot_VO
 content/audio/jp/Radio_Extraction_Pilot_VO
 content/audio/jp/Radio_Mission_Control_VO
@@ -268,6 +277,7 @@ content/audio/m6c_pistol
 content/audio/ms/Mission_Civilian_VO
 content/audio/ms/Mission_SEAF_VO
 content/audio/ms/Radio_Admiral_VO
+content/audio/ms/Radio_Buzzard_Pilot_VO
 content/audio/ms/Radio_Eagle_Pilot_VO
 content/audio/ms/Radio_Extraction_Pilot_VO
 content/audio/ms/Radio_Mission_Control_VO
@@ -304,6 +314,7 @@ content/audio/obj_bug_foggenerator
 content/audio/obj_bug_oil_pickup
 content/audio/obj_bug_raise_flag
 content/audio/obj_bug_retrieve_larva
+content/audio/obj_bug_shared
 content/audio/obj_bug_tcs_activate
 content/audio/obj_bug_tcs_dark_fluid_jumppack
 content/audio/obj_bug_tcs_dark_fluid_thumper
@@ -335,6 +346,8 @@ content/audio/obj_cy_mortar_emplacement
 content/audio/obj_cy_orbital_cannon
 content/audio/obj_cy_raise_flag
 content/audio/obj_cy_samsite
+content/audio/obj_cy_shared
+content/audio/obj_cy_shoot_down_mothership
 content/audio/obj_cy_shutdown_grinder
 content/audio/obj_gen_evacuate_civilians
 content/audio/obj_gen_find_escape_pod
@@ -374,6 +387,7 @@ content/audio/obj_il_raise_flag
 content/audio/obj_il_reclaim_location
 content/audio/obj_il_rift_beamspawner
 content/audio/obj_il_sam_site
+content/audio/obj_il_shared
 content/audio/obj_il_shoot_down_mothership
 content/audio/obj_il_water_temples
 content/audio/obj_il_weathertower
@@ -398,11 +412,18 @@ content/audio/smart_pistol_missile
 content/audio/stim_stim_pistol
 content/audio/stratagem_bomb_backpack
 content/audio/stratagem_c4_backpack
+content/audio/stratagem_carryable_stoneburner
 content/audio/stratagem_hoverpack
 content/audio/stratagems_anti_personnel_mine
 content/audio/stratagems_anti_tank_emplacement
 content/audio/stratagems_anti_tank_mine
 content/audio/stratagems_ballistic_shield_pack
+content/audio/stratagems_bomber_base
+content/audio/stratagems_bomber_carpet_bomb
+content/audio/stratagems_bomber_gunpods
+content/audio/stratagems_bomber_napalm
+content/audio/stratagems_bomber_nuke
+content/audio/stratagems_bomber_wasp_cluster
 content/audio/stratagems_defense_wall
 content/audio/stratagems_directional_energy_shield
 content/audio/stratagems_displacement_pack
@@ -456,6 +477,7 @@ content/audio/ui_ship
 content/audio/us/Mission_Civilian_VO
 content/audio/us/Mission_SEAF_VO
 content/audio/us/Radio_Admiral_VO
+content/audio/us/Radio_Buzzard_Pilot_VO
 content/audio/us/Radio_Eagle_Pilot_VO
 content/audio/us/Radio_Extraction_Pilot_VO
 content/audio/us/Radio_Mission_Control_VO
@@ -544,6 +566,7 @@ content/audio/wep_gre_smoke
 content/audio/wep_gre_sticky_stun
 content/audio/wep_gre_thermite
 content/audio/wep_gre_throwing_knife
+content/audio/wep_gre_wasp
 content/audio/wep_gre_zipper_grenade
 content/audio/wep_grenade_launcher
 content/audio/wep_grenadier_rifle
@@ -559,6 +582,7 @@ content/audio/wep_laser_cannon
 content/audio/wep_laser_charge_rifle
 content/audio/wep_laser_pulse_cannon
 content/audio/wep_laser_rifle_ion
+content/audio/wep_laser_rifle_sting
 content/audio/wep_lever_action_Rifle
 content/audio/wep_liberator_legacy
 content/audio/wep_m7s_smg_nacho
@@ -566,6 +590,7 @@ content/audio/wep_m90a_shotgun_nacho
 content/audio/wep_ma5c_assault_rifle_fire
 content/audio/wep_melee_ceremonial_sword
 content/audio/wep_melee_chainsword
+content/audio/wep_melee_crysknife
 content/audio/wep_melee_hand_axe
 content/audio/wep_melee_machete
 content/audio/wep_melee_morale_boosting_flag
@@ -592,6 +617,7 @@ content/audio/wep_sg89_triple_barrel_shotgun
 content/audio/wep_sg8_punisher
 content/audio/wep_sg_dragon_shotgun
 content/audio/wep_sg_trenchgun
+content/audio/wep_shield_piercer
 content/audio/wep_sickle
 content/audio/wep_smg45_defender
 content/audio/wep_smg72_pummeler
