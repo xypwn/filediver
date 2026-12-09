@@ -1,3 +1,5 @@
+// TODO: THIS PACKAGE IS OBSOLETE and all code using it should gradually be moved to using [github.com/xypwn/filediver/util.Task] and [github.com/xypwn/filediver/util.ProgressContext].
+//
 // Package tasks provides a framework to asynchronously run cancellable tasks with simplified progress tracking.
 //
 // The most important type of task is the pipeline, which allows the composition of individual tasks, whose inputs
