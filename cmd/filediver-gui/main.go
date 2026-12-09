@@ -20,7 +20,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/AllenDang/cimgui-go/imgui"
@@ -35,12 +34,12 @@ import (
 	"github.com/xypwn/filediver/cmd/filediver-gui/github"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imgui_wrapper"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imutils"
-	"github.com/xypwn/filediver/cmd/filediver-gui/tasks"
 	"github.com/xypwn/filediver/cmd/filediver-gui/widgets"
 	"github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews"
 	preview_common "github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews/common"
 	"github.com/xypwn/filediver/config"
 	"github.com/xypwn/filediver/exec"
+	"github.com/xypwn/filediver/fileutil"
 	"github.com/xypwn/filediver/stingray"
 	"github.com/xypwn/filediver/stingray/entity"
 	"github.com/xypwn/filediver/util"
@@ -81,48 +80,65 @@ const ffmpegFeatures = `- Preview video
 
 const scriptsDistFeatures = `- Export models (units/geometry_groups/prefabs/levels) and materials to .blend (Blender)`
 
-var selfUpdateTask tasks.TaskFunc = tasks.Pipeline(
-	"Preparing##prep##0.1", func(ctx context.Context, params map[string]any, onProgress func(prog float64), onStatus func(string)) (result map[string]any, err error) {
-		executable, err := os.Executable()
-		if err != nil {
-			return nil, err
+type checkForUpdatesResult struct {
+	newVersion  string
+	downloadUrl string
+	foreground  bool
+}
+
+func checkForUpdatesTask(ctx util.ProgressContext, foreground bool) (checkForUpdatesResult, error) {
+	ctx.SetProgress(-1, "")
+
+	ver, url, err := getNewestVersion()
+	if err == nil { // check for 404 response -> specific binary not yet available -> build not done yet
+		resp, rErr := http.Get(url)
+		if rErr != nil {
+			err = rErr
+		} else {
+			resp.Body.Close()
+			if resp.StatusCode == 404 {
+				ver, url = version, ""
+			}
 		}
-		executable, err = filepath.EvalSymlinks(executable)
-		if err != nil {
-			return nil, err
-		}
-		tempPath := executable + "." + randomHexString(8)
-		return map[string]any{
-			"temp": tempPath,
-			"exe":  executable,
-			"old":  filepath.Join(filepath.Dir(tempPath), "."+filepath.Base(tempPath)+".old"),
-		}, nil
-	},
-	"prep.temp->dl.dest", "url->dl.url", true, "->dl.progressStatus", 0777, "->dl.perms",
-	"##dl##100", tasks.Tasks.Download,
-	"prep.temp->inst.temp", "prep.exe->inst.exe", "prep.old->inst.old", "oldExeInfoPath->inst.oldExeInfoPath",
-	"Installing##inst##1", func(ctx context.Context, params map[string]any, onProgress func(prog float64), onStatus func(string)) (result map[string]any, err error) {
-		tempPath := params["temp"].(string)
-		exePath := params["exe"].(string)
-		oldPath := params["old"].(string)
-		oldExeInfoPath := params["oldExeInfoPath"].(string)
-		if err := os.Rename(exePath, oldPath); err != nil {
-			return nil, err
-		}
-		if err := os.Rename(tempPath, exePath); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(oldExeInfoPath, []byte(oldPath), 0666); err != nil {
-			return nil, err
-		}
-		if err := hideFile(oldPath); err != nil {
-			return nil, err
-		}
-		return map[string]any{
-			"exe": exePath,
-		}, nil
-	},
-)
+	}
+
+	return checkForUpdatesResult{
+		newVersion:  ver,
+		downloadUrl: url,
+		foreground:  foreground,
+	}, err
+}
+
+func selfUpdateTask(ctx util.ProgressContext, url, oldExeInfoPath string) (resExe string, err error) {
+	exePath, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	exePath, err = filepath.EvalSymlinks(exePath)
+	if err != nil {
+		return "", err
+	}
+	tempPath := exePath + "." + randomHexString(8)
+	oldPath := filepath.Join(filepath.Dir(tempPath), "."+filepath.Base(tempPath)+".old")
+
+	if err := fileutil.Download(ctx, tempPath, url, 0777, true); err != nil {
+		return "", err
+	}
+
+	if err := os.Rename(exePath, oldPath); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tempPath, exePath); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(oldExeInfoPath, []byte(oldPath), 0666); err != nil {
+		return "", err
+	}
+	if err := hideFile(oldPath); err != nil {
+		return "", err
+	}
+	return exePath, nil
+}
 
 type guiApp struct {
 	showErrorPopup func(error)
@@ -159,15 +175,8 @@ type guiApp struct {
 
 	shouldSetupWindowFocus bool
 
-	checkUpdatesOnStartupBGDone bool
-	checkUpdatesOnStartupFGDone bool
-	checkingForUpdates          bool
-	checkUpdatesNewVersion      string // empty if unknown
-	checkUpdatesDownloadURL     string
-	checkUpdatesErr             error
-	checkUpdatesLock            sync.Mutex
-
-	autoUpdateEx *tasks.TaskExecution
+	checkUpdatesEx *util.Task[checkForUpdatesResult]
+	selfUpdateEx   *util.Task[string] // result is the new executable path
 
 	extractorConfig             appconfig.Config
 	extractorConfigShowAdvanced bool
@@ -392,7 +401,9 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 
 	// Check for app updates
 	if a.preferences.AutoCheckForUpdates && version != "" {
-		a.goCheckForUpdates(true)
+		a.checkUpdatesEx = util.GoTask(a.ctx, func(ctx util.ProgressContext) (checkForUpdatesResult, error) {
+			return checkForUpdatesTask(ctx, false)
+		})
 	}
 
 	// Load game files
@@ -530,40 +541,6 @@ func (a *guiApp) onDraw(state *imgui_wrapper.State) {
 	a.drawUnitPreviewTestPopup()
 }
 
-func (a *guiApp) goCheckForUpdates(isOnStartup bool) {
-	a.checkUpdatesLock.Lock()
-	defer a.checkUpdatesLock.Unlock()
-	if a.checkingForUpdates {
-		return
-	}
-	a.checkingForUpdates = true
-	a.checkUpdatesNewVersion = ""
-	a.checkUpdatesDownloadURL = ""
-	a.checkUpdatesErr = nil
-	go func() {
-		ver, url, err := getNewestVersion()
-		if err == nil { // check for 404 response -> specific binary not yet available -> build not done yet
-			resp, rErr := http.Get(url)
-			if rErr != nil {
-				err = rErr
-			} else {
-				resp.Body.Close()
-				if resp.StatusCode == 404 {
-					ver, url = version, ""
-				}
-			}
-		}
-
-		a.checkUpdatesLock.Lock()
-		if isOnStartup {
-			a.checkUpdatesOnStartupBGDone = true
-		}
-		a.checkingForUpdates = false
-		a.checkUpdatesNewVersion, a.checkUpdatesDownloadURL, a.checkUpdatesErr = ver, url, err
-		a.checkUpdatesLock.Unlock()
-	}()
-}
-
 func (a *guiApp) redetectRunnerProgs() {
 	var ffmpegBasePath string
 	switch runtime.GOOS {
@@ -686,7 +663,9 @@ func (a *guiApp) drawMenuBar() {
 				a.popupManager.Open["Extensions"] = true
 			}
 			if imgui.MenuItemBool(fnt.I.Sync + " Check for updates") {
-				a.goCheckForUpdates(false)
+				a.checkUpdatesEx = util.GoTask(a.ctx, func(ctx util.ProgressContext) (checkForUpdatesResult, error) {
+					return checkForUpdatesTask(ctx, true)
+				})
 				a.popupManager.Open["Check for updates"] = true
 			}
 			if imgui.MenuItemBool(fnt.I.Settings + " Preferences") {
@@ -1416,14 +1395,10 @@ func (a *guiApp) drawSettingsWindow() {
 }
 
 func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
-	a.checkUpdatesLock.Lock()
-	if a.checkUpdatesOnStartupBGDone && !a.checkUpdatesOnStartupFGDone {
-		if a.checkUpdatesErr == nil && a.checkUpdatesNewVersion != version {
-			a.popupManager.Open["Check for updates"] = true
-		}
-		a.checkUpdatesOnStartupFGDone = true
+	checkUpdatesSt := a.checkUpdatesEx.Poll()
+	if checkUpdatesSt.JustFinished && !checkUpdatesSt.Res.foreground && checkUpdatesSt.Res.newVersion != version {
+		a.popupManager.Open["Check for updates"] = true
 	}
-	a.checkUpdatesLock.Unlock()
 
 	imutils.SetNextWindowPosCenter()
 	a.popupManager.Popup("Restart for update to take effect", func(close func()) {
@@ -1431,9 +1406,8 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 		imgui.TextUnformatted("Update completed.")
 		imgui.TextUnformatted("Restart Filediver for the changes to take effect.")
 		if imgui.ButtonV("Self-Restart Now", imutils.SVec2(150, 0)) {
-			autoUpdateSt := a.autoUpdateEx.Poll()
-			if autoUpdateSt.Done {
-				newExePath := autoUpdateSt.Res["exe"].(string)
+			if autoUpdateSt := a.selfUpdateEx.SoftPoll(); autoUpdateSt.Done {
+				newExePath := autoUpdateSt.Res
 				if err := execDetached(newExePath); err == nil {
 					state.WindowShouldClose = true
 				} else {
@@ -1450,16 +1424,15 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 
 	imutils.SetNextWindowPosCenter()
 	a.popupManager.Popup("Check for updates", func(close func()) {
-		a.checkUpdatesLock.Lock()
-		if a.checkUpdatesErr == nil {
-			if a.checkingForUpdates {
+		if checkUpdatesSt.Err == nil {
+			if !checkUpdatesSt.Done {
 				imgui.ProgressBarV(-1*float32(imgui.Time()), imutils.SVec2(250, 0), "Checking for updates")
-			} else if a.checkUpdatesNewVersion == version {
+			} else if checkUpdatesSt.Res.newVersion == version {
 				imutils.Textcf(imgui.NewVec4(0, 0.7, 0, 1), fnt.I.Check+"Up-to-date (%v)", PrettyVersion())
 			} else {
-				imutils.Textcf(imgui.NewVec4(0.8, 0.8, 0, 1), fnt.I.Exclamation+"New version available: %v", a.checkUpdatesNewVersion)
-				imgui.TextLinkOpenURLV(fnt.I.OpenInBrowser+" Download from Browser", a.checkUpdatesDownloadURL)
-				autoUpdateSt := a.autoUpdateEx.Poll()
+				imutils.Textcf(imgui.NewVec4(0.8, 0.8, 0, 1), fnt.I.Exclamation+"New version available: %v", checkUpdatesSt.Res.newVersion)
+				imgui.TextLinkOpenURLV(fnt.I.OpenInBrowser+" Download from Browser", checkUpdatesSt.Res.downloadUrl)
+				autoUpdateSt := a.selfUpdateEx.Poll()
 				if autoUpdateSt.Done {
 					if autoUpdateSt.Err != nil && !errors.Is(autoUpdateSt.Err, context.Canceled) {
 						imutils.TextError(autoUpdateSt.Err)
@@ -1467,26 +1440,24 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 					if autoUpdateSt.JustFinished {
 						if autoUpdateSt.Err == nil {
 							a.popupManager.Open["Restart for update to take effect"] = true
-							a.popupManager.Open["Check for updates"] = false
+							close()
 						}
 					}
 					if imgui.ButtonV(fnt.I.Download+" Self-Update", imutils.SVec2(250, 0)) {
-						a.autoUpdateEx = selfUpdateTask.Go(a.ctx, map[string]any{
-							"url":            a.checkUpdatesDownloadURL,
-							"oldExeInfoPath": filepath.Join(a.downloadsDir, "old_executable"),
+						a.selfUpdateEx = util.GoTask(a.ctx, func(ctx util.ProgressContext) (string, error) {
+							return selfUpdateTask(ctx, checkUpdatesSt.Res.downloadUrl, filepath.Join(a.downloadsDir, "old_executable"))
 						})
 					}
 				} else {
-					widgets.DrawTask(fnt.I.Update+" Updating", autoUpdateSt)
+					widgets.DrawTaskState(fnt.I.Update+" Updating", autoUpdateSt)
 					if imgui.ButtonV(fnt.I.Cancel+" Cancel", imutils.SVec2(250, 0)) {
-						a.autoUpdateEx.Cancel()
+						a.selfUpdateEx.Cancel()
 					}
 				}
 			}
 		} else {
-			imutils.TextError(a.checkUpdatesErr)
+			imutils.TextError(checkUpdatesSt.Err)
 		}
-		a.checkUpdatesLock.Unlock()
 		imgui.Separator()
 		if imgui.ButtonV("Close", imutils.SVec2(250, 0)) {
 			close()

@@ -4,10 +4,10 @@ import (
 	"strings"
 
 	"github.com/AllenDang/cimgui-go/imgui"
-	"github.com/xypwn/filediver/cmd/filediver-gui/tasks"
+	"github.com/xypwn/filediver/util"
 )
 
-func DrawTask(name string, ts tasks.TaskState) {
+func DrawTaskState[T any](name string, ts util.TaskState[T]) {
 	imgui.PushIDStr(name)
 	defer imgui.PopID()
 
@@ -19,8 +19,12 @@ func DrawTask(name string, ts tasks.TaskState) {
 		if text != "" {
 			text += ": "
 		}
-		text += ts.Status
+		text += util.ProgressTaskStatusString(ts.TaskName, ts.Status)
 	}
 	imgui.TextUnformatted(text)
-	imgui.ProgressBar(float32(ts.Prog))
+	if ts.Progress == -1 {
+		imgui.ProgressBar(-1 * float32(imgui.Time()))
+	} else {
+		imgui.ProgressBar(float32(ts.Progress))
+	}
 }
