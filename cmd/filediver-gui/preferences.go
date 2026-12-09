@@ -14,6 +14,12 @@ type Preferences struct {
 	AutoCheckForUpdates            bool
 	PreviewVideoVerticalResolution int
 	AllowVideoMP4Export            bool
+
+	// TODO: Consider if it makes sense to have
+	// this with the other preferences, since it
+	// is kind of logically independent.
+	ExportOutputDir      string
+	ExportNotifyWhenDone bool
 }
 
 type _assert_comparable[T comparable] = struct{}
