@@ -204,7 +204,7 @@ func (ex *Extension) DrawAndUpdate(title, description string) {
 				imgui.OpenPopupStr("Confirm delete")
 			}
 		}
-		imgui.SetNextWindowPosV(imgui.MainViewport().Center(), imgui.CondAlways, imgui.NewVec2(0.5, 0.5))
+		imutils.SetNextWindowPosCenter()
 		if imgui.BeginPopupModalV("Confirm delete", nil, imgui.WindowFlagsAlwaysAutoResize) {
 			imutils.Textf("Delete %v?\nYou can always re-download it.", title)
 			if imgui.ButtonV("Delete", imutils.SVec2(80, 0)) {

@@ -528,3 +528,7 @@ func AnimateToFrom[E any](a, b E, x float32, lerp func(a, b E, x float32) E, eas
 	}
 	return lerp(b, a, ease(2*(x-0.5)))
 }
+
+func SetNextWindowPosCenter() {
+	imgui.SetNextWindowPosV(imgui.MainViewport().Center(), imgui.CondAlways, imgui.NewVec2(0.5, 0.5))
+}
