@@ -37,10 +37,10 @@ func readPacket(d *Decoder, r io.ReadSeeker, isSetup bool) (wPacket, []byte, err
 	if wp.PacketSize == 0 {
 		return wPacket{}, nil, errors.New("invalid packet size: 0")
 	}
-	readSize := wp.PacketSize
+	readSize := int(wp.PacketSize)
 	if !isSetup {
 		// peek into next mod packet'd first byte
-		readSize += wp.HeaderSize + 0x01
+		readSize += int(wp.HeaderSize) + 0x01
 	}
 
 	data := make([]byte, readSize)
@@ -48,22 +48,25 @@ func readPacket(d *Decoder, r io.ReadSeeker, isSetup bool) (wPacket, []byte, err
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return wPacket{}, nil, err
 	}
+	if read < int(wp.PacketSize) {
+		return wPacket{}, nil, io.ErrUnexpectedEOF
+	}
 
-	if !isSetup && read == int(readSize) {
+	if !isSetup && read == readSize {
 		wp.HasNext = true
-		wp.NextB = data[wp.PacketSize+wp.HeaderSize]
+		wp.NextB = data[int(wp.PacketSize)+int(wp.HeaderSize)]
 	} else {
 		wp.HasNext = false
 	}
 
-	if !isSetup {
-		// un-peek into next mod packet's first byte
-		if _, err := r.Seek(-int64(wp.HeaderSize+0x01), io.SeekCurrent); err != nil {
+	if extra := read - int(wp.PacketSize); !isSetup && extra > 0 {
+		// un-peek only the extra bytes actually read past this packet
+		if _, err := r.Seek(-int64(extra), io.SeekCurrent); err != nil {
 			return wPacket{}, nil, err
 		}
 	}
 
-	return wp, data, nil
+	return wp, data[:wp.PacketSize], nil
 }
 
 // Convert wwise setup to vorbis setup
@@ -103,6 +106,7 @@ type Decoder struct {
 	modeBlockFlag [64 + 1]bool
 	modeBits      uint8
 	prevBlockFlag bool
+	eof           bool
 }
 
 func NewDecoder(r io.ReadSeeker, cfg Config) (*Decoder, error) {
@@ -206,6 +210,10 @@ func NewDecoder(r io.ReadSeeker, cfg Config) (*Decoder, error) {
 // Decodes the next packet.
 // Returned slice is only valid until next call of Decode.
 func (d *Decoder) Decode() ([]float32, error) {
+	if d.eof {
+		return nil, io.EOF
+	}
+
 	d.buf.Reset()
 	wp, err := convertPacket(d, d.buf, d.r)
 	if err != nil {
@@ -213,7 +221,7 @@ func (d *Decoder) Decode() ([]float32, error) {
 	}
 
 	if !wp.HasNext {
-		return nil, io.EOF
+		d.eof = true
 	}
 
 	return d.vorbDec.DecodeInto(d.buf.Bytes(), d.sampleBuf)
