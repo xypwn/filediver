@@ -483,8 +483,18 @@ func (pv *UnitPreviewState) loadMeshes(info *unit.Info, meshInfos []unit.MeshInf
 		if highestDetailIdx == -1 {
 			return nil, nil, fmt.Errorf("unable to find mesh to load")
 		}
-		meshesToLoad = append(meshesToLoad, uint32(highestDetailIdx))
-	} else {
+		for key, idx := range minLods {
+			if idx == highestDetailIdx {
+				shownDefault[key] = true
+				anyShown = true
+				break
+			}
+		}
+		if !anyShown {
+			meshesToLoad = append(meshesToLoad, uint32(highestDetailIdx))
+		}
+	}
+	if anyShown {
 		for _, idx := range minLods {
 			meshesToLoad = append(meshesToLoad, uint32(idx))
 		}
