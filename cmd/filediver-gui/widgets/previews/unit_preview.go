@@ -396,18 +396,27 @@ var vistaMeshes = map[stingray.ThinHash]string{
 	{Value: 0x4101fd70}: "g_slice_nnw",
 }
 
+// There are some collision meshes which don't have their name separated by underscores,
+// so we can use a regex instead
+var collisionRegex = regexp.MustCompile(`([cC]olli(s{1,2}ion|dable)|^coll$)`)
+
 func meshShown(object string) bool {
+	chunks := strings.Split(strings.ToLower(object), "_")
 	return (strings.HasPrefix(object, "0x") ||
-		!(strings.Contains(object, "shadow") ||
+		!(strings.Contains(object, "shadow") || // There are no (known) mesh names containing "shadow" that should be displayed
 			strings.HasPrefix(object, "c_") ||
 			strings.HasSuffix(object, "_c") ||
-			strings.Contains(object, "cull") ||
-			strings.Contains(object, "coll") ||
-			(strings.HasSuffix(object, "rubble") && !strings.Contains(object, "rock")) ||
-			(strings.HasPrefix(object, "rubble") && !strings.Contains(object, "rock")) ||
+			slices.Contains(chunks, "cull") ||
+			slices.Contains(chunks, "culling") ||
+			collisionRegex.MatchString(object) ||
+			(strings.HasSuffix(object, "rubble") && !slices.Contains(chunks, "rock")) ||
+			(strings.HasSuffix(object, "rubble") && !slices.Contains(chunks, "cave")) ||
+			(strings.HasSuffix(object, "rubble") && !slices.Contains(chunks, "ice")) ||
+			(strings.HasPrefix(object, "rubble") && !slices.Contains(chunks, "rock")) ||
 			strings.HasSuffix(object, "debris") ||
 			object == "ai_blocker" ||
 			object == "v" ||
+			strings.HasPrefix(object, "v_") ||
 			object == "navigation"))
 }
 
