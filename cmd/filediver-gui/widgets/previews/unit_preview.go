@@ -396,6 +396,21 @@ var vistaMeshes = map[stingray.ThinHash]string{
 	{Value: 0x4101fd70}: "g_slice_nnw",
 }
 
+func meshShown(object string) bool {
+	return (strings.HasPrefix(object, "0x") ||
+		!(strings.Contains(object, "shadow") ||
+			strings.HasPrefix(object, "c_") ||
+			strings.HasSuffix(object, "_c") ||
+			strings.Contains(object, "cull") ||
+			strings.Contains(object, "coll") ||
+			(strings.HasSuffix(object, "rubble") && !strings.Contains(object, "rock")) ||
+			(strings.HasPrefix(object, "rubble") && !strings.Contains(object, "rock")) ||
+			strings.HasSuffix(object, "debris") ||
+			object == "ai_blocker" ||
+			object == "v" ||
+			object == "navigation"))
+}
+
 func (pv *UnitPreviewState) loadMeshes(info *unit.Info, meshInfos []unit.MeshInfo, meshLayouts []unit.MeshLayout, gpuData []byte) (map[string]unit.Mesh, map[string]bool, error) {
 	minLods := make(map[string]int)
 	objects := make(map[string]map[string]int)
@@ -429,6 +444,8 @@ func (pv *UnitPreviewState) loadMeshes(info *unit.Info, meshInfos []unit.MeshInf
 		objects[objectName] = foundObject
 	}
 
+	shownDefault := make(map[string]bool)
+	anyShown := false
 	for object, lods := range objects {
 		sortedLods := slices.Sorted(maps.Keys(lods))
 		chosenLod := sortedLods[0]
@@ -437,12 +454,13 @@ func (pv *UnitPreviewState) loadMeshes(info *unit.Info, meshInfos []unit.MeshInf
 		}
 		fmt.Printf("choosing %v as min lod for object %v\n", chosenLod, object)
 		minLods[object] = lods[sortedLods[0]]
+		shownDefault[object] = meshShown(object)
+		anyShown = anyShown || meshShown(object)
 	}
 
 	meshesToLoad := make([]uint32, 0)
-	shownDefault := make(map[string]bool)
 	// if we don't have any idea what the lods are, just fall back to original behavior
-	if len(minLods) == 0 {
+	if len(minLods) == 0 || !anyShown {
 		highestDetailIdx := -1
 		highestDetailCount := -1
 		for i, info := range meshInfos {
@@ -458,21 +476,7 @@ func (pv *UnitPreviewState) loadMeshes(info *unit.Info, meshInfos []unit.MeshInf
 		}
 		meshesToLoad = append(meshesToLoad, uint32(highestDetailIdx))
 	} else {
-		for object, idx := range minLods {
-			if !strings.HasPrefix(object, "0x") &&
-				(strings.Contains(object, "shadow") ||
-					strings.HasPrefix(object, "c_") ||
-					strings.HasSuffix(object, "_c") ||
-					strings.Contains(object, "cull") ||
-					strings.Contains(object, "coll") ||
-					(strings.HasSuffix(object, "rubble") && !strings.Contains(object, "rock")) ||
-					(strings.HasPrefix(object, "rubble") && !strings.Contains(object, "rock")) ||
-					strings.HasSuffix(object, "debris") ||
-					object == "ai_blocker" ||
-					object == "v" ||
-					object == "navigation") {
-				shownDefault[object] = false
-			}
+		for _, idx := range minLods {
 			meshesToLoad = append(meshesToLoad, uint32(idx))
 		}
 	}
@@ -484,7 +488,7 @@ func (pv *UnitPreviewState) loadMeshes(info *unit.Info, meshInfos []unit.MeshInf
 		if err != nil {
 			return nil, nil, err
 		}
-		if len(minLods) == 0 {
+		if len(minLods) == 0 || !anyShown {
 			meshes["highest-detail"] = meshMap[meshesToLoad[0]]
 			shownDefault["highest-detail"] = true
 		} else {
