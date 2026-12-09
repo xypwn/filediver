@@ -246,7 +246,8 @@ func (pv *WwisePreview) playStreamIndex(idx int) {
 	}
 
 	if pv.otoPlayer != nil {
-		pv.otoPlayer.Close()
+		pv.otoPlayer.Pause()
+		pv.otoPlayer = nil
 	}
 
 	stream := pv.streams[idx]
