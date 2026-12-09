@@ -14,32 +14,36 @@ import (
 	fnt "github.com/xypwn/filediver/cmd/filediver-gui/fonts"
 	"github.com/xypwn/filediver/cmd/filediver-gui/github"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imutils"
-	"github.com/xypwn/filediver/cmd/filediver-gui/tasks"
+	"github.com/xypwn/filediver/fileutil"
+	"github.com/xypwn/filediver/util"
 )
 
-var extensionDownloadAndInstallTask tasks.TaskFunc = tasks.Pipeline(
-	"outDir->prep.dir",
-	"Preparing##prep##0.1", func(ctx context.Context, params map[string]any, onProgress func(prog float64), onStatus func(string)) (map[string]any, error) {
-		return nil, os.MkdirAll(params["dir"].(string), os.ModePerm)
-	},
-	"temp->dl.dest", "url->dl.url", true, "->dl.progressStatus",
-	"##dl##100", tasks.Tasks.Download,
-	"temp->ex.path", "outDir->ex.dest", "stripFirstDir->ex.stripFirstDir",
-	"Extracting##ex##10", tasks.Tasks.Unarchive,
-	"temp->inst.temp", "versionFile->inst.versionFile", "resolvedVersion->inst.resolvedVersion",
-	"Installing##inst##1", func(ctx context.Context, params map[string]any, onProgress func(prog float64), onStatus func(string)) (map[string]any, error) {
-		temp := params["temp"].(string)
-		versionFile := params["versionFile"].(string)
-		resolvedVersion := params["resolvedVersion"].(string)
-		if err := os.WriteFile(versionFile, []byte(resolvedVersion), 0666); err != nil {
-			return nil, err
-		}
-		if err := os.Remove(temp); err != nil {
-			return nil, err
-		}
-		return nil, nil
-	},
-)
+func extensionDownloadAndInstallTask(ctx util.ProgressContext, outDir, tempArPath, url, versionFilePath, resolvedVersion string, stripFirstDir bool) error {
+	ctx.SetProgress(-1, "preparing")
+	if err := os.MkdirAll(outDir, os.ModePerm); err != nil {
+		return err
+	}
+
+	if err := fileutil.Download(ctx, tempArPath, url, 0666, true); err != nil {
+		return err
+	}
+
+	ctx.PushTask("extracting")
+	if _, err := fileutil.Unarchive(ctx, tempArPath, outDir, stripFirstDir); err != nil {
+		return err
+	}
+	ctx.PopTask()
+
+	ctx.SetProgress(-1, "installing")
+
+	if err := os.WriteFile(versionFilePath, []byte(resolvedVersion), 0666); err != nil {
+		return err
+	}
+	if err := os.Remove(tempArPath); err != nil {
+		return err
+	}
+	return nil
+}
 
 func diskUsage(path string) (int64, error) {
 	var res int64
@@ -69,7 +73,7 @@ type Extension struct {
 	ghAsset       github.ReleaseAssetInfo
 	stripFirstDir bool
 	diskUsage     int // size of decompressed download on disk, 0
-	ex            *tasks.TaskExecution
+	ex            *util.Task[struct{}]
 
 	err            error
 	checked        bool
@@ -104,13 +108,15 @@ func (ex *Extension) goDownload() {
 	if !ex.checked {
 		ex.check()
 	}
-	ex.ex = extensionDownloadAndInstallTask.Go(ex.ctx, map[string]any{
-		"temp":            filepath.Join(ex.Dir(), ex.ghAsset.Filename),
-		"url":             ex.ghAsset.DownloadUrl,
-		"outDir":          ex.Dir(),
-		"stripFirstDir":   ex.stripFirstDir,
-		"versionFile":     filepath.Join(ex.parentDir, ex.name+"_version"),
-		"resolvedVersion": ex.ghAsset.ResolvedVersion,
+	ex.ex = util.GoTask(ex.ctx, func(ctx util.ProgressContext) (struct{}, error) {
+		return struct{}{}, extensionDownloadAndInstallTask(ctx,
+			ex.Dir(),
+			filepath.Join(ex.Dir(), ex.ghAsset.Filename),
+			ex.ghAsset.DownloadUrl,
+			filepath.Join(ex.parentDir, ex.name+"_version"),
+			ex.ghAsset.ResolvedVersion,
+			ex.stripFirstDir,
+		)
 	})
 }
 
@@ -222,7 +228,7 @@ func (ex *Extension) DrawAndUpdate(title, description string) {
 			imgui.EndPopup()
 		}
 	} else {
-		DrawTask("##DownloadStatus", ts)
+		DrawTaskState("##DownloadStatus", ts)
 		if imgui.ButtonV(fnt.I.Cancel+" Cancel", imgui.NewVec2(-math.SmallestNonzeroFloat32, 0)) {
 			ex.ex.Cancel()
 		}
