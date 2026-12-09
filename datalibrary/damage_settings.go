@@ -23,6 +23,9 @@ type rawDamageInfo struct {
 	ForceStrength            uint32
 	ForceImpulse             uint32
 	ElementType              enum.ElementType
+	UnkFloat                 float32
+	UnkBool                  uint8
+	_                        [3]uint8
 	StatusEffects            [4]DamageStatusEffectInfo
 }
 

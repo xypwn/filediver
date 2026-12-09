@@ -78,6 +78,12 @@ type WeaponFireModeFunction struct {
 	_                [3]uint8
 }
 
+// b8f71d14##17
+type UnknownWeaponStruct struct {
+	WeaponFunctionType enum.WeaponFunctionType
+	Value              stingray.ThinHash
+}
+
 type WeaponDataComponent struct {
 	RecInfo                                RecoilInfo      // Information about the recoil.
 	RecModifiers                           RecoilModifiers // Alterations to the base recoil
@@ -89,17 +95,18 @@ type WeaponDataComponent struct {
 	_                                      [3]uint8
 	AimZoom                                mgl32.Vec3 // The zoom of the weapon 1 = standard fov, 2 = half fov, 4 = quarter fov
 	ScopeSway                              float32
-	NoiseTemplate                          enum.NoiseTemplate // The noise noise template settings to use when firing the weapon.
-	VisibilityModifier                     float32            // When firing the weapon, the visibility will be set to this value, and the cone angle will be multiplied by this factor.
-	NumBurstRounds                         uint32             // Number of rounds fired for a burst shot.
-	PrimaryFireMode                        enum.FireMode      // The primary fire mode (0 = ignored, 1 = auto, 2 = single, 3 = burst, 4 = charge safety on, 5 = charge safety off.)
-	SecondaryFireMode                      enum.FireMode      // The secondary fire mode
-	TertiaryFireMode                       enum.FireMode      // The tertiary fire mode
-	QuaternaryFireMode                     enum.FireMode      // The quaternary fire mode
-	UnknownMinigunStruct                   [24]uint8          // a struct introduced with the minigun patch, namelen 32
-	FunctionInfo                           WeaponFunctionInfo // Settings for the different functions this weapon has.
-	Crosshair                              stingray.Hash      // [material]The crosshair material.
-	AlwaysShowCrosshair                    uint8              // [bool]Should we always show the crosshair when wielding this weapon?)
+	NoiseTemplate                          enum.NoiseTemplate     // The noise noise template settings to use when firing the weapon.
+	VisibilityModifier                     float32                // When firing the weapon, the visibility will be set to this value, and the cone angle will be multiplied by this factor.
+	NumBurstRounds                         uint32                 // Number of rounds fired for a burst shot.
+	PrimaryFireMode                        enum.FireMode          // The primary fire mode (0 = ignored, 1 = auto, 2 = single, 3 = burst, 4 = charge safety on, 5 = charge safety off.)
+	SecondaryFireMode                      enum.FireMode          // The secondary fire mode
+	TertiaryFireMode                       enum.FireMode          // The tertiary fire mode
+	QuaternaryFireMode                     enum.FireMode          // The quaternary fire mode
+	UnknownMinigunStruct                   [24]uint8              // a struct introduced with the minigun patch, namelen 32
+	FunctionInfo                           WeaponFunctionInfo     // Settings for the different functions this weapon has.
+	UnknownStructArray                     [4]UnknownWeaponStruct // Name length 20
+	Crosshair                              stingray.Hash          // [material]The crosshair material.
+	AlwaysShowCrosshair                    uint8                  // [bool]Should we always show the crosshair when wielding this weapon?)
 	_                                      [3]uint8
 	FireNodes                              [24]stingray.ThinHash // [string]The nodes from where to spawn weapon output. If more than one, it will cycle through them.
 	AimSourceNode                          stingray.ThinHash     // [string]The node from where we check for blocked aim. On mounted weapons, this is usually the muzzle, while on carried weapons it is usually the root. This is because the muzzle moves a lot as part of the block animation, leading to oscillations.
@@ -122,6 +129,7 @@ type WeaponDataComponent struct {
 	ConstrainedAimLeading                  uint8             // [bool]If set, the camera may not get too far away from the aim direction.
 	AllowFPV                               uint8             // [bool]Allow First Person View on this weapon
 	AllowAiming                            uint8             // [bool]Allow aiming on this weapon
+	AllowSomething                         uint8             // [bool]Unknown, name length 13
 	FirePreventsMovement                   uint8             // [bool]Unknown, name length 23
 	StartFiringMinigunAnimationEvent       stingray.ThinHash // Unknown thin hash, introduced with minigun, name len 42
 	StopFiringMinigunAnimationEvent        stingray.ThinHash // Unknown thin hash, introduced with minigun, name len 41
@@ -196,6 +204,12 @@ type SimpleSpreadInfo struct {
 	UnknownBool bool    `json:"unknown_bool"` // Unknown, probably toggles some kind of spread related thing. Name 17 chars long in snake_case
 }
 
+// b8f71d14##17
+type SimpleUnknownWeaponStruct struct {
+	WeaponFunctionType enum.WeaponFunctionType `json:"weapon_function_type"`
+	Value              string                  `json:"value"`
+}
+
 type SimpleWeaponDataComponent struct {
 	RecInfo                                RecoilInfo                     `json:"recoil_info"`      // Information about the recoil.
 	RecModifiers                           RecoilModifiers                `json:"recoil_modifiers"` // Alterations to the base recoil
@@ -206,15 +220,16 @@ type SimpleWeaponDataComponent struct {
 	IsSuppressed                           bool                           `json:"is_suppressed"`
 	AimZoom                                mgl32.Vec3                     `json:"aim_zoom"` // The zoom of the weapon 1 = standard fov, 2 = half fov, 4 = quarter fov
 	ScopeSway                              float32                        `json:"scope_sway"`
-	NoiseTemplate                          enum.NoiseTemplate             `json:"noise_temp"`                                  // The noise noise template settings to use when firing the weapon.
-	VisibilityModifier                     float32                        `json:"visibility_modifier"`                         // When firing the weapon, the visibility will be set to this value, and the cone angle will be multiplied by this factor.
-	NumBurstRounds                         uint32                         `json:"num_burst_rounds"`                            // Number of rounds fired for a burst shot.
-	PrimaryFireMode                        enum.FireMode                  `json:"primary_fire_mode"`                           // The primary fire mode (0 = ignored, 1 = auto, 2 = single, 3 = burst, 4 = charge safety on, 5 = charge safety off.)
-	SecondaryFireMode                      enum.FireMode                  `json:"secondary_fire_mode"`                         // The secondary fire mode
-	TertiaryFireMode                       enum.FireMode                  `json:"tertiary_fire_mode"`                          // The tertiary fire mode
-	QuaternaryFireMode                     enum.FireMode                  `json:"quat_fire_mode"`                              // minigun
-	UnknownMinigunStruct                   [24]uint8                      `json:"unknown_minigun"`                             // minigun
-	FunctionInfo                           WeaponFunctionInfo             `json:"function_info"`                               // Settings for the different functions this weapon has.
+	NoiseTemplate                          enum.NoiseTemplate             `json:"noise_temp"`          // The noise noise template settings to use when firing the weapon.
+	VisibilityModifier                     float32                        `json:"visibility_modifier"` // When firing the weapon, the visibility will be set to this value, and the cone angle will be multiplied by this factor.
+	NumBurstRounds                         uint32                         `json:"num_burst_rounds"`    // Number of rounds fired for a burst shot.
+	PrimaryFireMode                        enum.FireMode                  `json:"primary_fire_mode"`   // The primary fire mode (0 = ignored, 1 = auto, 2 = single, 3 = burst, 4 = charge safety on, 5 = charge safety off.)
+	SecondaryFireMode                      enum.FireMode                  `json:"secondary_fire_mode"` // The secondary fire mode
+	TertiaryFireMode                       enum.FireMode                  `json:"tertiary_fire_mode"`  // The tertiary fire mode
+	QuaternaryFireMode                     enum.FireMode                  `json:"quat_fire_mode"`      // minigun
+	UnknownMinigunStruct                   [24]uint8                      `json:"unknown_minigun"`     // minigun
+	FunctionInfo                           WeaponFunctionInfo             `json:"function_info"`       // Settings for the different functions this weapon has.
+	UnknownFunctionTypes                   []SimpleUnknownWeaponStruct    `json:"unknown_function_types"`
 	Crosshair                              string                         `json:"crosshair"`                                   // [material]The crosshair material.
 	AlwaysShowCrosshair                    bool                           `json:"always_show_crosshair"`                       // [bool]Should we always show the crosshair when wielding this weapon?)
 	FireNodes                              []string                       `json:"fire_nodes,omitempty"`                        // [string]The nodes from where to spawn weapon output. If more than one, it will cycle through them.
@@ -234,6 +249,7 @@ type SimpleWeaponDataComponent struct {
 	ConstrainedAimLeading                  bool                           `json:"constrained_aim_leading"`                     // [bool]If set, the camera may not get too far away from the aim direction.
 	AllowFPV                               bool                           `json:"allow_fpv"`                                   // [bool]Allow First Person View on this weapon
 	AllowAiming                            bool                           `json:"allow_aiming"`                                // [bool]Allow aiming on this weapon
+	AllowSomething                         bool                           `json:"allow_something_unknown"`                     // [bool]Name length 13
 	FirePreventsMovement                   bool                           `json:"fire_prevents_movement"`                      // [bool]Unknown
 	StartFiringMinigunAnimationEvent       string                         `json:"start_firing_minigun_animation_event"`        // unknown
 	StopFiringMinigunAnimationEvent        string                         `json:"stop_firing_minigun_animation_event"`         // unknown
@@ -348,6 +364,17 @@ func (d WeaponDataComponent) ToSimple(lookupHash HashLookup, lookupThinHash Thin
 		})
 	}
 
+	weaponFunctionTypes := make([]SimpleUnknownWeaponStruct, 0)
+	for _, function := range d.UnknownStructArray {
+		if function.WeaponFunctionType == enum.WeaponFunctionType_None {
+			break
+		}
+		weaponFunctionTypes = append(weaponFunctionTypes, SimpleUnknownWeaponStruct{
+			WeaponFunctionType: function.WeaponFunctionType,
+			Value:              lookupThinHash(function.Value),
+		})
+	}
+
 	return SimpleWeaponDataComponent{
 		RecInfo:      d.RecInfo,
 		RecModifiers: d.RecModifiers,
@@ -371,6 +398,7 @@ func (d WeaponDataComponent) ToSimple(lookupHash HashLookup, lookupThinHash Thin
 		QuaternaryFireMode:                     d.QuaternaryFireMode,
 		UnknownMinigunStruct:                   d.UnknownMinigunStruct,
 		FunctionInfo:                           d.FunctionInfo,
+		UnknownFunctionTypes:                   weaponFunctionTypes,
 		Crosshair:                              lookupHash(d.Crosshair),
 		AlwaysShowCrosshair:                    d.AlwaysShowCrosshair != 0,
 		FireNodes:                              fireNodes,
@@ -390,6 +418,7 @@ func (d WeaponDataComponent) ToSimple(lookupHash HashLookup, lookupThinHash Thin
 		ConstrainedAimLeading:                  d.ConstrainedAimLeading != 0,
 		AllowFPV:                               d.AllowFPV != 0,
 		AllowAiming:                            d.AllowAiming != 0,
+		AllowSomething:                         d.AllowSomething != 0,
 		FirePreventsMovement:                   d.FirePreventsMovement != 0,
 		StartFiringMinigunAnimationEvent:       lookupThinHash(d.StartFiringMinigunAnimationEvent),
 		StopFiringMinigunAnimationEvent:        lookupThinHash(d.StopFiringMinigunAnimationEvent),

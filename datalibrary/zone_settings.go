@@ -477,6 +477,8 @@ type rawZoneSettings struct {
 	WaterZoneOpacityCutoff         float32
 	MaxWaterDepth                  float32
 	HeightModificationCurve        DLArray
+	UnkFloat23                     float32 //name length 30
+	_                              [4]uint8
 	ReverbZone                     DLString
 	AmbienceSoundId                stingray.ThinHash
 	_                              [4]uint8
@@ -511,6 +513,7 @@ type rawZoneSettings struct {
 	UnknownEnum                    uint32
 	UnkInt1                        int32
 	UnkInt2                        uint32
+	UnkFloat24                     float32
 	Vectors1                       [3]mgl32.Vec2
 	Vectors2                       [3]mgl32.Vec2
 	Vectors3                       [3]mgl32.Vec2
@@ -519,11 +522,10 @@ type rawZoneSettings struct {
 	UnkFloat3                      float32
 	UnkFloat4                      float32
 	LocationFlags                  [4]enum.LocationFlag
-	_                              [4]uint8
 	ColoniesCurbPath               stingray.Hash
 	CurvedCurbPath                 stingray.Hash
-	UnkFLoat5                      float32
-	UnkFLoat6                      float32
+	UnkFloat5                      float32
+	UnkFloat6                      float32
 	UnkInt3                        uint32
 	_                              [4]uint8
 	DetailUnit1                    stingray.Hash
@@ -532,10 +534,10 @@ type rawZoneSettings struct {
 	TrafficlightPrefab             stingray.Hash
 	UnkFloat7                      float32
 	UnkFloat8                      float32
+	UnkFloat25                     float32
 	UnkFloat9                      float32
 	UnkFloat10                     float32
 	UnkFloat11                     float32
-	_                              [4]uint8
 	CityStreetlights               stingray.Hash
 	UnkFloat12                     float32
 	UnkFloat13                     float32
@@ -543,21 +545,29 @@ type rawZoneSettings struct {
 	_                              [4]uint8
 	DetailUnit4                    stingray.Hash
 	UnkFloat15                     float32
+	UnkFloat26                     float32
+	UnkFloat27                     float32
 	UnkFloat16                     float32
 	UnkFloat17                     float32
+	UnkFloat28                     float32
 	UnkFloat18                     float32
 	UnkFloat19                     float32
 	UnkFloat20                     float32
+	_                              [4]uint8
 	UnkInt4                        uint64
 	UnkString                      DLString
 	UnkFloat21                     float32
 	UnkFloat22                     float32
 	BoundaryWallSettings           rawBoundaryWallSettings
-	RoadEmbankmentUnits            DLArray
+	UnknownStructData              [120]uint8
 	LevelTags                      [4]enum.LevelGenerationTag
 	UnkInt5                        uint32
 	UnkBitfield3                   uint8
 	_                              [7]uint8
+	UnkHash                        stingray.Hash
+	UnkHash2                       stingray.Hash
+	UnkFloat29                     float32
+	_                              [8]uint8
 }
 
 type StampGroupFlags struct {
@@ -1360,8 +1370,8 @@ type ZoneSettings struct {
 	LocationFlags                  []enum.LocationFlag
 	ColoniesCurbPath               stingray.Hash
 	CurvedCurbPath                 stingray.Hash
-	UnkFLoat5                      float32
-	UnkFLoat6                      float32
+	UnkFloat5                      float32
+	UnkFloat6                      float32
 	UnkInt3                        uint32
 	DetailUnit1                    stingray.Hash
 	DetailUnit2                    stingray.Hash
@@ -1388,9 +1398,17 @@ type ZoneSettings struct {
 	UnkFloat21                     float32
 	UnkFloat22                     float32
 	BoundaryWallSettings           BoundaryWallSettings
-	RoadEmbankmentUnits            []stingray.Hash
+	UnknownStructData              [120]uint8
 	UnkInt5                        uint32
 	UnkBitfield3                   uint8
+	UnkHash                        stingray.Hash
+	UnkHash2                       stingray.Hash
+	UnkFloat24                     float32
+	UnkFloat25                     float32
+	UnkFloat26                     float32
+	UnkFloat27                     float32
+	UnkFloat28                     float32
+	UnkFloat29                     float32
 }
 
 type SimpleZoneSettings struct {
@@ -1446,6 +1464,7 @@ type SimpleZoneSettings struct {
 	UnknownEnum                    uint32                            `json:"unknown_enum"`
 	UnkInt1                        int32                             `json:"unk_int1"`
 	UnkInt2                        uint32                            `json:"unk_int2"`
+	UnkFloat24                     float32                           `json:"unk_float24"`
 	Vectors1                       [3]mgl32.Vec2                     `json:"vectors1"`
 	Vectors2                       [3]mgl32.Vec2                     `json:"vectors2"`
 	Vectors3                       [3]mgl32.Vec2                     `json:"vectors3"`
@@ -1465,6 +1484,7 @@ type SimpleZoneSettings struct {
 	TrafficlightPrefab             string                            `json:"trafficlight_prefab"`
 	UnkFloat7                      float32                           `json:"unk_float7"`
 	UnkFloat8                      float32                           `json:"unk_float8"`
+	UnkFloat25                     float32                           `json:"unk_float25"`
 	UnkFloat9                      float32                           `json:"unk_float9"`
 	UnkFloat10                     float32                           `json:"unk_float10"`
 	UnkFloat11                     float32                           `json:"unk_float11"`
@@ -1474,8 +1494,11 @@ type SimpleZoneSettings struct {
 	UnkFloat14                     float32                           `json:"unk_float14"`
 	DetailUnit4                    string                            `json:"detail_unit4"`
 	UnkFloat15                     float32                           `json:"unk_float15"`
+	UnkFloat26                     float32                           `json:"unk_float26"`
+	UnkFloat27                     float32                           `json:"unk_float27"`
 	UnkFloat16                     float32                           `json:"unk_float16"`
 	UnkFloat17                     float32                           `json:"unk_float17"`
+	UnkFloat28                     float32                           `json:"unk_float28"`
 	UnkFloat18                     float32                           `json:"unk_float18"`
 	UnkFloat19                     float32                           `json:"unk_float19"`
 	UnkFloat20                     float32                           `json:"unk_float20"`
@@ -1483,10 +1506,13 @@ type SimpleZoneSettings struct {
 	UnkString                      *string                           `json:"unk_string"`
 	UnkFloat21                     float32                           `json:"unk_float21"`
 	UnkFloat22                     float32                           `json:"unk_float22"`
-	BoundaryWallSettings           SimpleBoundaryWallSettings        `json:"boundary_wall_settings"`
-	RoadEmbankmentUnits            []string                          `json:"road_embankment_units"`
+	BoundaryWallSettings           SimpleBoundaryWallSettings        `json:"boundary_wall_settings_data"`
+	UnknownStructData              [120]uint8                        `json:"unknown_struct_data"`
 	UnkInt5                        uint32                            `json:"unk_int5"`
 	UnkBitfield3                   uint8                             `json:"unk_bitfield3"`
+	UnkHash                        string                            `json:"unk_hash"`
+	UnkHash2                       string                            `json:"unk_hash2"`
+	UnkFloat29                     float32                           `json:"unk_float29"`
 }
 
 func (z ZoneSettings) ToSimple(lookupHash HashLookup, lookupThinHash ThinHashLookup, lookupStrings StringsLookup) SimpleZoneSettings {
@@ -1522,11 +1548,6 @@ func (z ZoneSettings) ToSimple(lookupHash HashLookup, lookupThinHash ThinHashLoo
 	heightGenerators := make([]SimpleShaderProperties, 0)
 	for _, prop := range z.HeightGenerators {
 		heightGenerators = append(heightGenerators, prop.ToSimple(lookupHash, lookupThinHash, lookupStrings))
-	}
-
-	roadEmbankmentUnits := make([]string, 0)
-	for _, unit := range z.RoadEmbankmentUnits {
-		roadEmbankmentUnits = append(roadEmbankmentUnits, lookupHash(unit))
 	}
 
 	cameraEffects := make([]SimpleCameraEffect, 0)
@@ -1602,8 +1623,8 @@ func (z ZoneSettings) ToSimple(lookupHash HashLookup, lookupThinHash ThinHashLoo
 		LocationFlags:                  z.LocationFlags,
 		ColoniesCurbPath:               lookupHash(z.ColoniesCurbPath),
 		CurvedCurbPath:                 lookupHash(z.CurvedCurbPath),
-		UnkFloat5:                      z.UnkFLoat5,
-		UnkFloat6:                      z.UnkFLoat6,
+		UnkFloat5:                      z.UnkFloat5,
+		UnkFloat6:                      z.UnkFloat6,
 		UnkInt3:                        z.UnkInt3,
 		DetailUnit1:                    lookupHash(z.DetailUnit1),
 		DetailUnit2:                    lookupHash(z.DetailUnit2),
@@ -1630,9 +1651,17 @@ func (z ZoneSettings) ToSimple(lookupHash HashLookup, lookupThinHash ThinHashLoo
 		UnkFloat21:                     z.UnkFloat21,
 		UnkFloat22:                     z.UnkFloat22,
 		BoundaryWallSettings:           z.BoundaryWallSettings.ToSimple(lookupHash, lookupThinHash, lookupStrings),
-		RoadEmbankmentUnits:            roadEmbankmentUnits,
+		UnknownStructData:              z.UnknownStructData,
 		UnkInt5:                        z.UnkInt5,
 		UnkBitfield3:                   z.UnkBitfield3,
+		UnkHash:                        lookupHash(z.UnkHash),
+		UnkHash2:                       lookupHash(z.UnkHash2),
+		UnkFloat24:                     z.UnkFloat24,
+		UnkFloat25:                     z.UnkFloat25,
+		UnkFloat26:                     z.UnkFloat26,
+		UnkFloat27:                     z.UnkFloat27,
+		UnkFloat28:                     z.UnkFloat28,
+		UnkFloat29:                     z.UnkFloat29,
 	}
 }
 
@@ -1809,10 +1838,10 @@ func (z rawZoneSettings) Deserialize(r io.ReadSeeker, base int64) (*ZoneSettings
 		return nil, fmt.Errorf("deserializing boundary wall settings: %v", err)
 	}
 
-	roadEmbankmentUnits, err := ResolveDLArray[stingray.Hash](z.RoadEmbankmentUnits, r, base)
-	if err != nil {
-		return nil, fmt.Errorf("resolving road embankment units: %v", err)
-	}
+	// roadEmbankmentUnits, err := ResolveDLArray[stingray.Hash](z.RoadEmbankmentUnits, r, base)
+	// if err != nil {
+	// 	return nil, fmt.Errorf("resolving road embankment units: %v", err)
+	// }
 
 	return &ZoneSettings{
 		ZoneTags:                       zoneTags,
@@ -1877,8 +1906,8 @@ func (z rawZoneSettings) Deserialize(r io.ReadSeeker, base int64) (*ZoneSettings
 		LocationFlags:                  z.LocationFlags[:],
 		ColoniesCurbPath:               z.ColoniesCurbPath,
 		CurvedCurbPath:                 z.CurvedCurbPath,
-		UnkFLoat5:                      z.UnkFLoat5,
-		UnkFLoat6:                      z.UnkFLoat6,
+		UnkFloat5:                      z.UnkFloat5,
+		UnkFloat6:                      z.UnkFloat6,
 		UnkInt3:                        z.UnkInt3,
 		DetailUnit1:                    z.DetailUnit1,
 		DetailUnit2:                    z.DetailUnit2,
@@ -1905,9 +1934,17 @@ func (z rawZoneSettings) Deserialize(r io.ReadSeeker, base int64) (*ZoneSettings
 		UnkFloat21:                     z.UnkFloat21,
 		UnkFloat22:                     z.UnkFloat22,
 		BoundaryWallSettings:           *boundaryWallSettings,
-		RoadEmbankmentUnits:            roadEmbankmentUnits,
+		UnknownStructData:              z.UnknownStructData,
 		UnkInt5:                        z.UnkInt5,
 		UnkBitfield3:                   z.UnkBitfield3,
+		UnkHash:                        z.UnkHash,
+		UnkHash2:                       z.UnkHash2,
+		UnkFloat24:                     z.UnkFloat24,
+		UnkFloat25:                     z.UnkFloat25,
+		UnkFloat26:                     z.UnkFloat26,
+		UnkFloat27:                     z.UnkFloat27,
+		UnkFloat28:                     z.UnkFloat28,
+		UnkFloat29:                     z.UnkFloat29,
 	}, nil
 }
 

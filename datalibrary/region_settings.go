@@ -29,6 +29,8 @@ type rawSubRegionSettings struct {
 	Flags                 SubRegionFlags
 	_                     [2]uint8
 	InvalidZoneProximity  [8]enum.ZoneId
+	UnkBitfield           uint8
+	_                     [3]uint8
 }
 
 type SubRegionSettings struct {
@@ -104,7 +106,9 @@ func (s StampRaceAffiliation) MarshalJSON() ([]byte, error) {
 }
 
 type SubRegionSettingsOverride struct {
-	Type            enum.SubRegionType   `json:"type"`
+	Type            enum.SubRegionOverrideType `json:"type"`
+	_               [3]uint8
+	Subregion       enum.SubRegionType   `json:"subregion"`
 	Weight          float32              `json:"weight"`
 	RegionType      enum.SubRegionType   `json:"region_type"`
 	OverrideZoneId  enum.ZoneId          `json:"override_zone_id"`
@@ -114,27 +118,115 @@ type SubRegionSettingsOverride struct {
 	UnkInt          uint32             `json:"unk_int"`
 }
 
+type rawSubRegionVariationSomething struct {
+	UnkHash                     stingray.Hash
+	_                           [764]uint8
+	SubRegionVariations         [24]rawSubRegionSettings
+	_                           [224]uint8
+	SubRegionVariationOverrides [32]SubRegionSettingsOverride
+}
+
+type SubRegionVariationSomething struct {
+	UnkHash                     stingray.Hash
+	SubRegionVariations         []SubRegionSettings
+	SubRegionVariationOverrides []SubRegionSettingsOverride
+}
+
+type SimpleSubRegionVariationSomething struct {
+	UnkHash                     string                      `json:"unk_hash"`
+	SubRegionVariations         []SubRegionSettings         `json:"sub_region_variations"`
+	SubRegionVariationOverrides []SubRegionSettingsOverride `json:"sub_region_variation_overrides"`
+}
+
+func (g rawSubRegionVariationSomething) Deserialize() SubRegionVariationSomething {
+	subregionSettings := make([]SubRegionSettings, 0)
+	for _, subregion := range g.SubRegionVariations {
+		if subregion.Type == enum.SubRegionType_None {
+			continue
+		}
+		subregionSettings = append(subregionSettings, subregion.Deserialize())
+	}
+	subregionSettingsOverrides := make([]SubRegionSettingsOverride, 0)
+	for _, subregion := range g.SubRegionVariationOverrides {
+		if subregion.Type == enum.SubRegionOverrideType_None {
+			continue
+		}
+		subregionSettingsOverrides = append(subregionSettingsOverrides, subregion)
+	}
+
+	return SubRegionVariationSomething{
+		UnkHash:                     g.UnkHash,
+		SubRegionVariations:         subregionSettings,
+		SubRegionVariationOverrides: subregionSettingsOverrides,
+	}
+}
+
+func (s SubRegionVariationSomething) ToSimple(lookupHash HashLookup, _ ThinHashLookup, _ StringsLookup) SimpleSubRegionVariationSomething {
+	return SimpleSubRegionVariationSomething{
+		UnkHash:                     lookupHash(s.UnkHash),
+		SubRegionVariations:         s.SubRegionVariations,
+		SubRegionVariationOverrides: s.SubRegionVariationOverrides,
+	}
+}
+
+type rawGenerationVariationSettings struct {
+	Type      enum.GenerationVariationType
+	_         [364]uint8
+	Something rawSubRegionVariationSomething
+}
+
+type GenerationVariationSettings struct {
+	Type      enum.GenerationVariationType
+	Something SubRegionVariationSomething
+}
+
+type SimpleGenerationVariationSettings struct {
+	Type      enum.GenerationVariationType      `json:"type"`
+	Something SimpleSubRegionVariationSomething `json:"unknown_variation_struct"`
+}
+
+func (g rawGenerationVariationSettings) Deserialize() GenerationVariationSettings {
+	thing := g.Something.Deserialize()
+	return GenerationVariationSettings{
+		Type:      g.Type,
+		Something: thing,
+	}
+}
+
+func (g GenerationVariationSettings) ToSimple(lookupHash HashLookup, _ ThinHashLookup, _ StringsLookup) SimpleGenerationVariationSettings {
+	return SimpleGenerationVariationSettings{
+		Type:      g.Type,
+		Something: g.Something.ToSimple(lookupHash, nil, nil),
+	}
+}
+
 type rawGenerationRegionSettings struct {
 	// These are rather large and mostly pertain to level generation logic
 	// currently we only care about these as a means to map planets -> zones
 	UnkRegionHash              stingray.Hash
-	_                          [560]uint8
-	SubregionSettings          [16]rawSubRegionSettings
-	_                          [3012]uint8
-	SubregionSettingsOverrides [16]SubRegionSettingsOverride
-	_                          [20]uint8
+	_                          [576]uint8
+	SubregionSettings          [24]rawSubRegionSettings
+	_                          [712]uint8
+	GenerationVariations       [10]rawGenerationVariationSettings
+	GenerationVariationType    enum.GenerationVariationType
+	SubregionSettingsOverrides [32]SubRegionSettingsOverride
+	_                          [12]uint8
 }
 
 type GenerationRegionSettings struct {
 	UnkRegionHash              stingray.Hash
 	SubregionSettings          []SubRegionSettings
+	GenerationVariations       []GenerationVariationSettings
+	GenerationVariationType    enum.GenerationVariationType
 	SubregionSettingsOverrides []SubRegionSettingsOverride
 }
 
 type SimpleGenerationRegionSettings struct {
-	UnkRegionHash              string                      `json:"unk_region_hash"`
-	SubregionSettings          []SubRegionSettings         `json:"subregion_settings,omitempty"`
-	SubregionSettingsOverrides []SubRegionSettingsOverride `json:"subregion_settings_overrides,omitempty"`
+	UnkRegionHash              string                              `json:"unk_region_hash"`
+	SubregionSettings          []SubRegionSettings                 `json:"subregion_settings,omitempty"`
+	GenerationVariations       []SimpleGenerationVariationSettings `json:"generation_variations,omitempty"`
+	GenerationVariationType    enum.GenerationVariationType        `json:"generation_variation_type"`
+	SubregionSettingsOverrides []SubRegionSettingsOverride         `json:"subregion_settings_overrides,omitempty"`
 }
 
 func (s GenerationRegionSettings) ToSimple(lookupHash HashLookup, lookupThinHash ThinHashLookup, lookupStrings StringsLookup) SimpleGenerationRegionSettings {
@@ -147,14 +239,23 @@ func (s GenerationRegionSettings) ToSimple(lookupHash HashLookup, lookupThinHash
 	}
 	subregionSettingsOverrides := make([]SubRegionSettingsOverride, 0)
 	for _, subregion := range s.SubregionSettingsOverrides {
-		if subregion.Type == enum.SubRegionType_None || subregion.RegionType == enum.SubRegionType_Value_24_Len_20 {
+		if subregion.Type == enum.SubRegionOverrideType_None || subregion.RegionType == enum.SubRegionType_Value_24_Len_20 {
 			continue
 		}
 		subregionSettingsOverrides = append(subregionSettingsOverrides, subregion)
 	}
+	generationVariations := make([]SimpleGenerationVariationSettings, 0)
+	for _, variation := range s.GenerationVariations {
+		if variation.Type == enum.GenerationVariationType_None {
+			break
+		}
+		generationVariations = append(generationVariations, variation.ToSimple(lookupHash, nil, nil))
+	}
 	return SimpleGenerationRegionSettings{
 		UnkRegionHash:              lookupHash(s.UnkRegionHash),
 		SubregionSettings:          subregionSettings,
+		GenerationVariations:       generationVariations,
+		GenerationVariationType:    s.GenerationVariationType,
 		SubregionSettingsOverrides: subregionSettingsOverrides,
 	}
 }
@@ -169,15 +270,24 @@ func (s rawGenerationRegionSettings) Deserialize(r io.ReadSeeker, base int64) (*
 	}
 	subregionSettingsOverrides := make([]SubRegionSettingsOverride, 0)
 	for _, subregion := range s.SubregionSettingsOverrides {
-		if subregion.Type == enum.SubRegionType_None {
+		if subregion.Type == enum.SubRegionOverrideType_None {
 			continue
 		}
 		subregionSettingsOverrides = append(subregionSettingsOverrides, subregion)
+	}
+	generationVariations := make([]GenerationVariationSettings, 0)
+	for _, variation := range s.GenerationVariations {
+		if variation.Type == enum.GenerationVariationType_None {
+			break
+		}
+		generationVariations = append(generationVariations, variation.Deserialize())
 	}
 
 	return &GenerationRegionSettings{
 		UnkRegionHash:              s.UnkRegionHash,
 		SubregionSettings:          subregionSettings,
+		GenerationVariations:       generationVariations,
+		GenerationVariationType:    s.GenerationVariationType,
 		SubregionSettingsOverrides: subregionSettingsOverrides,
 	}, nil
 }
