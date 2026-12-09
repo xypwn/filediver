@@ -33445,7 +33445,6 @@ g_tank_storm_shadow
 g_tank_storm_shadow_LOD1
 g_tank_storm_shadow_LOD2
 g_tank_storm_shadow_LOD3
-g_worker_female_corpse_05_collision_LOD7
 g_xl_elbow_45_side_LOD2
 g_xl_elbow_90_side
 g_xl_elbow_90_side_LOD1
