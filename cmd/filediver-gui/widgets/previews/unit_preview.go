@@ -398,7 +398,7 @@ var vistaMeshes = map[stingray.ThinHash]string{
 
 // There are some collision meshes which don't have their name separated by underscores,
 // so we can use a regex instead
-var collisionRegex = regexp.MustCompile(`([cC]olli(s{1,2}ion|dable)|^coll$)`)
+var collisionRegex = regexp.MustCompile(`(?i)(colli(s{1,2}ion|dable)|^coll$)`)
 
 func meshShown(object string) bool {
 	chunks := strings.Split(strings.ToLower(object), "_")
