@@ -261,8 +261,8 @@ Options:`)
 		}
 	}
 
-	dataHome := filepath.Join(xdg.DataHome, "filediver-cli")
-	prt.Infof("Data home (cache etc.): %q", dataHome)
+	dataHome := filepath.Join(xdg.DataHome, "filediver")
+	prt.Infof("Filediver data home: %q", dataHome)
 
 	var gamedir string
 	if cfg.Gamedir == "<auto-detect>" {
