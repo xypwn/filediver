@@ -37867,6 +37867,7 @@ content/fac_illuminate/cha_observer/textures/m_ill_observer_data
 content/fac_illuminate/cha_observer/textures/m_ill_observer_nar
 content/fac_illuminate/cha_observer/textures/m_ill_observer_tier_0_albedo
 content/fac_illuminate/cha_observer/textures/m_ill_observer_tier_0_data
+content/fac_illuminate/cha_observer_variants/cha_observer_variant_projectile
 content/fac_illuminate/cha_outcast_beamer/cha_outcast_beamer_tier_2
 content/fac_illuminate/cha_tripod/animations/actions/spawn
 content/fac_illuminate/cha_tripod/animations/additive_nothing

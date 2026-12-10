@@ -82,12 +82,16 @@ func (ml *MaterialManager) updateFallbackMaterial(material *FallbackMaterial, ma
 		filter:       gl.LINEAR,
 	}
 	if albedoRemoveAlpha {
+		ml.textureDataMutex.Lock()
 		data := ml.textureData[albedoName]
+		ml.textureDataMutex.Unlock()
 		if data.Swizzles == nil {
 			data.Swizzles = []uint32{gl.RED, gl.GREEN, gl.BLUE, gl.ALPHA}
 		}
 		data.Swizzles[3] = gl.ONE
+		ml.textureDataMutex.Lock()
 		ml.textureData[albedoName] = data
+		ml.textureDataMutex.Unlock()
 	}
 	material.textures = append(material.textures, albedoTexture)
 

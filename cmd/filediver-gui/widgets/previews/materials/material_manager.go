@@ -385,7 +385,9 @@ func (ml *MaterialManager) loadMaterialDetailer() {
 	textureLoader := ml.getTextureLoaderFunc(materialDetailerHash)
 	go func() {
 		textureLoader()
+		ml.textureDataMutex.Lock()
 		ml.detailerTextureData = ml.textureData[materialDetailerHash]
+		ml.textureDataMutex.Unlock()
 		ml.detailerLoadState = DetailerLoaded
 	}()
 }
@@ -615,7 +617,9 @@ func (ml *MaterialManager) FinalizeMaterialTextures(material Material) error {
 			var err error
 			if material.Textures()[idx].created {
 				setupTexture(id, texture.target, int32(texture.filter))
+				ml.textureDataMutex.Lock()
 				err = uploadStingrayTexture(id, texture.target, ml.textureData[texture.name])
+				ml.textureDataMutex.Unlock()
 			}
 			if err != nil {
 				ml.textureCache.Delete(texture.override, texture.target)
