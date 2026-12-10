@@ -317,6 +317,7 @@ func Main(title string, options Options) error {
 				}
 			}
 			io.Ctx().SetStyle(*makeStyle(state.GUIScale))
+			implot.GetCurrentContext().SetStyle(*makeImplotStyle())
 			if state.DarkWindowDecorations {
 				C.setWindowsWindowDarkMode(state.glfwWindow, 1)
 			} else {
