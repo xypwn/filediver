@@ -1,6 +1,9 @@
 package imgui_wrapper
 
-import "github.com/AllenDang/cimgui-go/imgui"
+import (
+	"github.com/AllenDang/cimgui-go/imgui"
+	"github.com/AllenDang/cimgui-go/implot"
+)
 
 func makeStyle(guiScale float32) *imgui.Style {
 	style := imgui.NewStyle()
@@ -14,5 +17,12 @@ func makeStyle(guiScale float32) *imgui.Style {
 
 	style.SetFontScaleDpi(guiScale)
 	style.ScaleAllSizes(guiScale)
+	return style
+}
+
+func makeImplotStyle() *implot.Style {
+	style := implot.NewStyle()
+
+	style.SetPlotMinSize(imgui.NewVec2(120.0, 90.0)) // default minimum is 200.0, 150.0
 	return style
 }

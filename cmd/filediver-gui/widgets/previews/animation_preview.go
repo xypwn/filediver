@@ -656,7 +656,7 @@ func (a *AnimationPreview) Draw(name string) {
 		a.reloaded = false
 		implot.SetNextAxesToFit()
 	}
-	if implot.BeginPlotV("##Keyframes", imgui.NewVec2(-1.0, 0.0), implot.FlagsNoBoxSelect) {
+	if implot.BeginPlotV("##Keyframes", imgui.NewVec2(-1.0, -imutils.CheckboxHeight()), implot.FlagsNoBoxSelect) {
 		implot.SetupAxesLimits(0.0, float64(a.duration), -10.0, 10.0)
 		implot.SetupLegendV(implot.LocationWest, implot.LegendFlagsOutside)
 		implot.SetupAxisV(implot.AxisX1, "", implot.AxisFlagsLockMin)
@@ -671,18 +671,29 @@ func (a *AnimationPreview) Draw(name string) {
 		inputMap.SetPan(imgui.MouseButtonMiddle)
 
 		if a.displayMode == AnimationController {
+			style := implot.GetCurrentContext().Style()
 			drawList := implot.GetPlotDrawList()
 			// Draw current time on plot
 			cursorL := implot.PlotToPixelsdouble(float64(a.sampleTime), 0.0).X
 			cursorR := implot.PlotToPixelsdouble(float64(a.sampleTime), 0.0).X + 2.0
 			cursorT := implot.GetPlotPos().Y
 			cursorB := implot.GetPlotSize().Y + cursorT
+			cursorPlotColor := imgui.ColorConvertFloat4ToU32(
+				imgui.NewVec4(1.0, 0.5, 0.5, 0.25),
+			)
+			cursorTopColor := imgui.ColorConvertFloat4ToU32(
+				imgui.NewVec4(1.0, 0.5, 0.5, 0.75),
+			)
 			drawList.AddRectFilled(
 				imgui.NewVec2(cursorL, cursorT),
 				imgui.NewVec2(cursorR, cursorB),
-				imgui.ColorConvertFloat4ToU32(
-					imgui.NewVec4(1.0, 0.5, 0.5, 0.25),
-				),
+				cursorPlotColor,
+			)
+			drawList.AddTriangleFilled(
+				imgui.NewVec2(cursorL-(style.PlotPadding().X*0.4), cursorT-(style.PlotPadding().Y*0.75)),
+				imgui.NewVec2(cursorR+(style.PlotPadding().X*0.4), cursorT-(style.PlotPadding().Y*0.75)),
+				imgui.NewVec2((cursorL+cursorR)/2.0, cursorT),
+				cursorTopColor,
 			)
 		}
 		specX := implot.NewSpec()
