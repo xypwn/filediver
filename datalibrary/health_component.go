@@ -178,7 +178,7 @@ type HealthComponent struct {
 	RequireDemolition                uint8                        // [bool]Does this entity require demolition damage to be damaged?
 	CanDieNaturally                  uint8                        // [bool]Normally if a unit takes enough damage, they'll die. If this is disabled, it will only go down to constitution and needs to be killed via outside forces, such as behavior.
 	UnknownBool2                     uint8                        // Name length 33 chars
-	_                                [7]uint8
+	_                                [3]uint8
 }
 
 type SimpleHealthEventTrigger struct {
