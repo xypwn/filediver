@@ -235,7 +235,7 @@ func SaveDocument(ctx *Context, doc *gltf.Document, stingrayFormat, fileFormat s
 		if err != nil {
 			return err
 		}
-		err = blend_helper.ExportBlend(doc, outPath, ctx.Runner())
+		err = blend_helper.ExportBlend(ctx.Ctx(), doc, outPath, ctx.Runner())
 		if err != nil {
 			return err
 		}

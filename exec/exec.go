@@ -5,9 +5,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
-	"path/filepath"
-	"strings"
+	"slices"
 )
 
 type CommandNotRegisteredError struct {
@@ -15,12 +15,87 @@ type CommandNotRegisteredError struct {
 }
 
 func (e *CommandNotRegisteredError) Error() string {
-	return fmt.Sprintf("exec: command \"%v\" not registered", e.CommandName)
+	return fmt.Sprintf("exec: command %q not registered", e.CommandName)
 }
 
+type CommandStderrError struct {
+	CommandName string
+	Stderr      []byte
+	Err         *exec.ExitError
+}
+
+func (e *CommandStderrError) Error() string {
+	return fmt.Sprintf("exec: command %q; stderr: %q", e.CommandName, e.Stderr)
+}
+
+func (e *CommandStderrError) Unwrap() error {
+	return e.Err
+}
+
+// Returns a [io.MultiWriter] version of all supplied
+// writers, excluding any nil writers.
+//
+// If only one supplied writer is non-nil, it will be
+// returned directly.
+//
+// If all supplied writers are nil, nil is returned.
+func addWriters(w io.Writer, ws ...io.Writer) io.Writer {
+	ws = append([]io.Writer{w}, ws...)
+	ws = slices.DeleteFunc(ws, func(w io.Writer) bool {
+		return w == nil
+	})
+	if len(ws) == 0 {
+		return nil
+	}
+	if len(ws) == 1 {
+		return ws[0]
+	}
+	return io.MultiWriter(ws...)
+}
+
+type AddOpts struct {
+	// Custom registry name; empty string to use Args[0]
+	Name string
+	// Additional default env vars
+	DefaultExtraEnv []string
+}
+
+type CmdOpts struct {
+	// Set stdin
+	Stdin io.Reader
+	// Set stdout
+	Stdout io.Writer
+	// Set stderr
+	Stderr io.Writer
+	// Additional env vars
+	ExtraEnv []string
+	// Don't hide cmd window on Windows
+	WindowsShowWindow bool
+}
+
+type CmdOutput struct {
+	Stdout   []byte
+	Stderr   []byte
+	Combined []byte
+}
+
+type CmdRunFlags int
+
+const (
+	// Fill [CmdOutput.Stdout] with stdout output.
+	CaptureStdout CmdRunFlags = 1 << iota
+	// Fill [CmdOutput.Stderr] with stderr output.
+	CaptureStderr
+	// Fill [CmdOutput.Combined] with stdout and stderr combined output.
+	CaptureCombinedOutput
+	// If an [*exec.ExitError] occurs, a [*CommandStderrError] wrapping
+	// it is returned. Implies CaptureStderr.
+	WrapStderrOnExitErr
+)
+
 type entry struct {
-	Path        string
-	DefaultArgs []string
+	Args []string
+	Opts AddOpts
 }
 
 func LookPath(name string) (path string, found bool) {
@@ -43,18 +118,27 @@ func NewRunner() *Runner {
 	}
 }
 
-func (r *Runner) Add(name string, defaultArgs ...string) (found bool) {
-	return r.AddWithName(filepath.Base(name), name, defaultArgs...)
-}
+func (r *Runner) Add(args []string, opts AddOpts) (found bool) {
+	if len(args) == 0 {
+		return false
+	}
 
-func (r *Runner) AddWithName(registryName string, executableName string, defaultArgs ...string) (found bool) {
-	path, ok := LookPath(executableName)
+	path, ok := LookPath(args[0])
 	if !ok {
 		return false
 	}
-	r.progs[registryName] = entry{
-		Path:        path,
-		DefaultArgs: defaultArgs,
+
+	regName := args[0]
+	if opts.Name != "" {
+		regName = opts.Name
+	}
+
+	args = slices.Clone(args)
+	args[0] = path
+
+	r.progs[regName] = entry{
+		Args: args,
+		Opts: opts,
 	}
 	return true
 }
@@ -64,71 +148,110 @@ func (r *Runner) Has(name string) bool {
 	return ok
 }
 
-func (r *Runner) prepareCommand(ctx context.Context, name string, stdout io.Writer, stdin io.Reader, args ...string) (*exec.Cmd, error) {
+func (r *Runner) prepareCommand(optCtx *context.Context, name string, args []string, opts CmdOpts) *exec.Cmd {
 	entry, ok := r.progs[name]
 	if !ok {
-		return nil, &CommandNotRegisteredError{CommandName: name}
+		// Error if program not registered. This is kind of an abuse of the go exec API...
+		return &exec.Cmd{
+			Path: name,
+			Args: append([]string{name}, args...),
+			Err:  &CommandNotRegisteredError{CommandName: name},
+		}
 	}
 
-	fullArgs := append(entry.DefaultArgs, args...)
+	fullArgs := append(slices.Clone(entry.Args), args...)
 
 	var cmd *exec.Cmd
-	if ctx == nil {
-		cmd = exec.Command(entry.Path, fullArgs...)
+	if optCtx == nil {
+		cmd = exec.Command(fullArgs[0], fullArgs[1:]...)
 	} else {
-		cmd = exec.CommandContext(ctx, entry.Path, fullArgs...)
+		cmd = exec.CommandContext(*optCtx, fullArgs[0], fullArgs[1:]...)
 	}
-	applyOSSpecificCmdOpts(cmd)
+	applyOSSpecificCmdOpts(cmd, opts)
 
-	if stdin != nil {
-		cmd.Stdin = stdin
-	}
-	if stdout != nil {
-		cmd.Stdout = stdout
-	}
-
-	return cmd, nil
-}
-
-func (r *Runner) Cmd(ctx context.Context, name string, args ...string) (*exec.Cmd, error) {
-	cmd, err := r.prepareCommand(ctx, name, nil, nil, args...)
-	if err != nil {
-		return nil, err
-	}
-	return cmd, nil
-}
-
-func (r *Runner) Run(name string, stdout io.Writer, stdin io.Reader, args ...string) error {
-	cmd, err := r.prepareCommand(nil, name, stdout, stdin, args...)
-	if err != nil {
-		return err
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		if exiterr, ok := err.(*exec.ExitError); ok && exiterr.ExitCode() == 1 {
-			stderrStr := stderr.String()
-			stderrStr = strings.ReplaceAll(stderrStr, "\n", " ")
-			stderrStr = strings.ReplaceAll(stderrStr, "\r", "")
-			return fmt.Errorf("%v: \"%v\"", name, stderrStr)
+	addEnv := func(cmd *exec.Cmd, env []string) {
+		if cmd.Env == nil {
+			cmd.Env = os.Environ()
 		}
-		return err
+		cmd.Env = append(cmd.Env, env...)
 	}
 
-	return nil
+	if len(entry.Opts.DefaultExtraEnv) != 0 {
+		addEnv(cmd, entry.Opts.DefaultExtraEnv)
+	}
+	if len(opts.ExtraEnv) != 0 {
+		addEnv(cmd, opts.ExtraEnv)
+	}
+
+	cmd.Stdin = opts.Stdin
+	cmd.Stdout = opts.Stdout
+	cmd.Stderr = opts.Stderr
+
+	return cmd
 }
 
-func (r *Runner) Start(name string, stdout io.Writer, stderr io.Writer, stdin io.Reader, args ...string) (*exec.Cmd, error) {
-	cmd, err := r.prepareCommand(nil, name, stdout, stdin, args...)
-	if err != nil {
-		return nil, err
+func (r *Runner) Command(name string, args []string, opts CmdOpts) *exec.Cmd {
+	return r.prepareCommand(nil, name, args, opts)
+}
+
+func (r *Runner) CommandContext(ctx context.Context, name string, args []string, opts CmdOpts) *exec.Cmd {
+	return r.prepareCommand(&ctx, name, args, opts)
+}
+
+// Run runs the given command, returning its output according to the given [flags].
+//
+// output is nil unless any output capture is specified in flags and either of the following:
+//   - err is nil
+//   - err is of type [*exec.ExitError] (may be wrapped)
+func (r *Runner) Run(name string, args []string, opts CmdOpts, flags CmdRunFlags) (output *CmdOutput, err error) {
+	cmd := r.prepareCommand(nil, name, args, opts)
+	if cmd.Err != nil {
+		return nil, cmd.Err
 	}
-	if stderr != nil {
-		cmd.Stderr = stderr
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	var combined bytes.Buffer
+	var stdoutWriters []io.Writer
+	var stderrWriters []io.Writer
+	if flags&CaptureStdout != 0 {
+		stdoutWriters = append(stdoutWriters, &stdout)
 	}
-	if err := cmd.Start(); err != nil {
-		return nil, err
+	if flags&(CaptureStderr|WrapStderrOnExitErr) != 0 {
+		stdoutWriters = append(stdoutWriters, &stderr)
+	}
+	if flags&CaptureCombinedOutput != 0 {
+		stdoutWriters = append(stdoutWriters, &combined)
+		stderrWriters = append(stderrWriters, &combined)
 	}
 
-	return cmd, nil
+	cmd.Stdout = addWriters(cmd.Stdout, stdoutWriters...)
+	cmd.Stderr = addWriters(cmd.Stderr, stderrWriters...)
+
+	err = cmd.Run()
+	if flags&(CaptureStdout|CaptureStderr|CaptureCombinedOutput|WrapStderrOnExitErr) != 0 {
+		output = &CmdOutput{}
+	}
+	if flags&CaptureStdout != 0 {
+		output.Stdout = stdout.Bytes()
+	}
+	if flags&(CaptureStderr|WrapStderrOnExitErr) != 0 {
+		output.Stderr = stderr.Bytes()
+	}
+	if flags&CaptureCombinedOutput != 0 {
+		output.Combined = combined.Bytes()
+	}
+	if err != nil {
+		if exiterr, ok := err.(*exec.ExitError); ok {
+			if flags&WrapStderrOnExitErr != 0 {
+				return output, &CommandStderrError{
+					CommandName: name,
+					Stderr:      stderr.Bytes(),
+					Err:         exiterr,
+				}
+			}
+		} else {
+			return nil, err
+		}
+	}
+	return output, err
 }

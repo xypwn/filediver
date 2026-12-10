@@ -549,18 +549,25 @@ func (a *guiApp) redetectRunnerProgs() {
 	case "linux":
 		ffmpegBasePath = filepath.Join(a.ffmpegExtensionWidget.Dir(), "bin")
 	}
-	ffmpegPath := filepath.Join(ffmpegBasePath, "ffmpeg")
-	ffmpegArgs := []string{"-y", "-hide_banner", "-loglevel", "error"}
-	if !a.runner.Add(ffmpegPath, ffmpegArgs...) {
-		// Try to use a local FFmpeg instance if the extension isn't installed
-		a.runner.Add("ffmpeg", ffmpegArgs...)
+
+	addProgFromDirOrLocal := func(dir, name string, args []string, opts exec.AddOpts) {
+		if !a.runner.Add(append([]string{filepath.Join(dir, name)}, args...), opts) {
+			// Try to use a local instance if the extension isn't installed
+			a.runner.Add(append([]string{name}, args...), opts)
+		}
 	}
-	ffprobePath := filepath.Join(ffmpegBasePath, "ffprobe")
-	ffprobeArgs := []string{"-hide_banner", "-loglevel", "error"}
-	if !a.runner.Add(ffprobePath, ffprobeArgs...) {
-		// Try to use a local FFprobe instance if the extension isn't installed
-		a.runner.Add("ffprobe", ffprobeArgs...)
-	}
+
+	addProgFromDirOrLocal(
+		ffmpegBasePath, "ffmpeg",
+		[]string{"-y", "-hide_banner", "-loglevel", "error"},
+		exec.AddOpts{Name: "ffmpeg"},
+	)
+	addProgFromDirOrLocal(
+		ffmpegBasePath, "ffprobe",
+		[]string{"-hide_banner", "-loglevel", "error"},
+		exec.AddOpts{Name: "ffprobe"},
+	)
+
 	blenderImporterArgs := []string{filepath.Join(a.scriptsDistExtensionWidget.Dir(), "hd2_accurate_blender_importer", "hd2_accurate_blender_importer")}
 	if value := os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND"); value != "" {
 		// Custom blender importer path (intended for dev only)
@@ -569,7 +576,7 @@ func (a *guiApp) redetectRunnerProgs() {
 			blenderImporterArgs = args
 		}
 	}
-	a.runner.AddWithName("hd2_accurate_blender_importer", blenderImporterArgs[0], blenderImporterArgs[1:]...)
+	a.runner.Add(blenderImporterArgs, exec.AddOpts{Name: "hd2_accurate_blender_importer"})
 }
 
 // We use state tracking for allSelectedForExport

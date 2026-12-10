@@ -13,6 +13,7 @@ import (
 	"github.com/go-audio/audio"
 	"github.com/go-audio/wav"
 
+	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/extractor"
 	"github.com/xypwn/filediver/stingray"
 	stingray_wwise "github.com/xypwn/filediver/stingray/wwise"
@@ -148,16 +149,20 @@ func convertWemStream(ctx *extractor.Context, outName string, in io.ReadSeeker, 
 		if err != nil {
 			return err
 		}
-		if err := ctx.Runner().Run(
+		if _, err := ctx.Runner().Run(
 			"ffmpeg",
-			nil,
-			newWemPcmF32ByteReader(dec, binary.LittleEndian),
-			"-f", "f32le",
-			"-ar", fmt.Sprint(dec.SampleRate()),
-			"-ac", fmt.Sprint(dec.Channels()),
-			"-channel_layout", fmt.Sprintf("0x%x", uint32(dec.ChannelLayout())),
-			"-i", "pipe:",
-			outPath,
+			[]string{
+				"-f", "f32le",
+				"-ar", fmt.Sprint(dec.SampleRate()),
+				"-ac", fmt.Sprint(dec.Channels()),
+				"-channel_layout", fmt.Sprintf("0x%x", uint32(dec.ChannelLayout())),
+				"-i", "pipe:",
+				outPath,
+			},
+			exec.CmdOpts{
+				Stdin: newWemPcmF32ByteReader(dec, binary.LittleEndian),
+			},
+			exec.WrapStderrOnExitErr,
 		); err != nil {
 			return err
 		}

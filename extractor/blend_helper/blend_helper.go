@@ -2,6 +2,7 @@ package blend_helper
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	os_exec "os/exec"
@@ -26,7 +27,7 @@ func (e *ScriptExitError) FullError() string {
 //
 // May return a [ScriptExitError], which indicates that the script itself
 // failed to execute, along with stdout and stderr for tracing.
-func ExportBlend(doc *gltf.Document, outPath string, runner *exec.Runner) (err error) {
+func ExportBlend(ctx context.Context, doc *gltf.Document, outPath string, runner *exec.Runner) (err error) {
 	read, write, err := os.Pipe()
 	if err != nil {
 		return err
@@ -37,8 +38,12 @@ func ExportBlend(doc *gltf.Document, outPath string, runner *exec.Runner) (err e
 	}
 	enc := gltf.NewEncoder(write)
 	var stdout, stderr bytes.Buffer
-	cmd, err := runner.Start(blendExporter, &stdout, &stderr, read, "-", outPath)
-	if err != nil {
+	cmd := runner.CommandContext(ctx, blendExporter, []string{"-", outPath}, exec.CmdOpts{
+		Stdin:  read,
+		Stdout: &stdout,
+		Stderr: &stderr,
+	})
+	if err := cmd.Start(); err != nil {
 		return err
 	}
 	defer func() {
@@ -59,5 +64,5 @@ func ExportBlend(doc *gltf.Document, outPath string, runner *exec.Runner) (err e
 		return err
 	}
 
-	return nil
+	return
 }

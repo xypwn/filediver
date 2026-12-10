@@ -95,20 +95,22 @@ func (pv *BinkPreview) Load(bikVideo io.Reader, maxVerticalResolution int) error
 		return fmt.Errorf("read data: %w", err)
 	}
 
-	var ffprobeOut bytes.Buffer
-	if err := pv.runner.Run(
+	ffprobeOut, err := pv.runner.Run(
 		"ffprobe",
-		&ffprobeOut,
-		bytes.NewReader(pv.bikVideo),
-		"-print_format", "json",
-		"-show_format", "-show_streams",
-		"-",
-	); err != nil {
+		[]string{
+			"-print_format", "json",
+			"-show_format", "-show_streams",
+			"-",
+		},
+		exec.CmdOpts{Stdin: bytes.NewReader(pv.bikVideo)},
+		exec.WrapStderrOnExitErr|exec.CaptureStdout,
+	)
+	if err != nil {
 		return fmt.Errorf("probe video: %w", err)
 	}
 
 	var ffprobeInfo ffprobeInfo
-	if err := json.Unmarshal(ffprobeOut.Bytes(), &ffprobeInfo); err != nil {
+	if err := json.Unmarshal([]byte(ffprobeOut.Stdout), &ffprobeInfo); err != nil {
 		return fmt.Errorf("read ffprobe output: %w", err)
 	}
 
@@ -211,26 +213,26 @@ func (pv *BinkPreview) reloadVideoStream(seekFrames int) error {
 	pv.decoderCtx, pv.decoderCancel = ctx, cancel
 	pv.decoderDone = decoderDone
 
-	cmd, err := pv.runner.Cmd(
+	cmd := pv.runner.CommandContext(
 		pv.decoderCtx,
 		"ffmpeg",
-		"-f", "bink",
-		"-i", "-",
-		"-ss", fmt.Sprint(float64(seekFrames)*pv.vidFrameTime.Seconds()),
-		"-f", "rawvideo",
-		"-vf", fmt.Sprintf("scale=%v:%v", pv.vidWidth, pv.vidHeight),
-		"-pix_fmt", "rgba",
-		"-",
+		[]string{
+			"-f", "bink",
+			"-i", "-",
+			"-ss", fmt.Sprint(float64(seekFrames) * pv.vidFrameTime.Seconds()),
+			"-f", "rawvideo",
+			"-vf", fmt.Sprintf("scale=%v:%v", pv.vidWidth, pv.vidHeight),
+			"-pix_fmt", "rgba",
+			"-",
+		},
+		exec.CmdOpts{
+			Stdin: bytes.NewReader(pv.bikVideo),
+		},
 	)
-	if err != nil {
-		return fmt.Errorf("create ffmpeg command: %w", err)
-	}
-	cmd.Stdin = bytes.NewReader(pv.bikVideo)
 	vidR, err := cmd.StdoutPipe()
 	if err != nil {
 		return fmt.Errorf("run ffmpeg output pipe: %w", err)
 	}
-
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start ffmpeg command: %w", err)
 	}

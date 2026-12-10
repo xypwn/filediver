@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"io"
 
+	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/extractor"
 	"github.com/xypwn/filediver/stingray"
 )
@@ -63,14 +64,19 @@ func ConvertBinkToMP4(fileExt string) func(ctx *extractor.Context) error {
 			if err != nil {
 				return err
 			}
-			return ctx.Runner().Run(
+			if _, err := ctx.Runner().Run(
 				"ffmpeg",
-				nil,
-				r,
-				"-f", "bink",
-				"-i", "pipe:",
-				outPath,
-			)
+				[]string{
+					"-f", "bink",
+					"-i", "pipe:",
+					outPath,
+				},
+				exec.CmdOpts{Stdin: r},
+				exec.WrapStderrOnExitErr,
+			); err != nil {
+				return err
+			}
+			return nil
 		})
 	}
 }

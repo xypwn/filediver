@@ -213,7 +213,7 @@ Options:`)
 	}
 
 	runner := exec.NewRunner()
-	if ok := runner.Add("ffmpeg", "-y", "-hide_banner", "-loglevel", "error"); !ok {
+	if ok := runner.Add([]string{"ffmpeg", "-y", "-hide_banner", "-loglevel", "error"}, exec.AddOpts{}); !ok {
 		if cfg.Video.Format != "bik" && cfg.Video.Format != "raw" {
 			cfg.Video.Format = "bik"
 		}
@@ -229,7 +229,7 @@ Options:`)
 			blenderImporterCommand = args
 		}
 	}
-	if ok := runner.AddWithName("hd2_accurate_blender_importer", blenderImporterCommand[0], blenderImporterCommand[1:]...); !ok {
+	if ok := runner.Add(blenderImporterCommand, exec.AddOpts{Name: "hd2_accurate_blender_importer"}); !ok {
 		if cfg.Model.Format == "blend" {
 			cfg.Model.Format = "glb"
 		}
