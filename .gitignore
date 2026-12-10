@@ -14,3 +14,10 @@ filediver-cli.exe
 /bundles.dsaa
 /xamls-dumps
 /xamls
+/cmd/filediver-gui/widgets/previews/materials/glslangValidator
+/cmd/filediver-gui/widgets/previews/materials/glslangValidator.exe
+/cmd/filediver-gui/widgets/previews/materials/glslang
+/cmd/filediver-gui/widgets/previews/materials/glslang.exe
+/filediver-scripts-resources.tar.xz
+/filediver-scripts.tar.xz
+/release-manifest.json
