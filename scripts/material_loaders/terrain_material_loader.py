@@ -1,13 +1,15 @@
-from .filediver_material_loader_interface import FilediverMaterialLoaderInterface
-from .terrain_projector_material_loader import TerrainProjectorMaterialLoader
-from .image_utils import get_textures
+import math
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple, TypedDict
 
-from typing import Dict, Optional, TypedDict, Tuple, List
-
+import bpy
 from bpy.types import (
     BlendData,
     Image,
     Material,
+    NodeGroupOutput,
+    NodeSocketFloat,
+    NodeSocketShader,
     ShaderNodeGroup,
     ShaderNodeMapping,
     ShaderNodeMath,
@@ -16,13 +18,12 @@ from bpy.types import (
     ShaderNodeTexImage,
     ShaderNodeTree,
     ShaderNodeValue,
-    NodeGroupOutput,
-    NodeSocketFloat,
-    NodeSocketShader,
 )
-import bpy
 
-import math
+from .filediver_material_loader_interface import FilediverMaterialLoaderInterface
+from .image_utils import get_textures
+from .terrain_projector_material_loader import TerrainProjectorMaterialLoader
+
 
 class Vector2(TypedDict):
     x: float
@@ -74,7 +75,7 @@ class TerrainMaterialLoader(FilediverMaterialLoaderInterface):
 
         terrain_node_group.links.new(terrain_node_group.nodes["Mix Shader"].outputs["Shader"], group_output.inputs["Output"])
 
-    def load_material(self, resource_path: str) -> None:
+    def load_material(self, resource_path: Path) -> None:
         if "Material Noise Generator" not in bpy.data.node_groups or "Noise Compare" not in bpy.data.node_groups or "Noise UVs" not in bpy.data.node_groups:
             with bpy.data.libraries.load(str(resource_path / "Helldivers2 Shader v1.0.5.blend")) as (shader_blend, our_blend):
                 our_blend: BlendData # not actually but they share member names 

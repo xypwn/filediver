@@ -1,20 +1,20 @@
-from .filediver_material_loader_interface import FilediverMaterialLoaderInterface
-
+from pathlib import Path
 from types import ModuleType
-from typing import Dict, Tuple, Optional
+from typing import Dict, Optional, Tuple
 
+import bpy
+import numpy as np
 from bpy.types import (
     BlendData,
-    Material,
     Image,
+    Material,
     ShaderNodeGroup,
     ShaderNodeTexImage,
 )
-import bpy
-
-import numpy as np
-
 from openexr.types import OpenEXR
+
+from .filediver_material_loader_interface import FilediverMaterialLoaderInterface
+
 
 def create_empty_texture(name: str, size: Tuple[int, int], fmt: str = 'PNG', colorspace: str = 'sRGB', alpha_mode: str = 'CHANNEL_PACKED') -> Image:
     unused_texture = bpy.data.images.new(name, size[0], size[1], alpha=True, float_buffer=True)
@@ -32,7 +32,7 @@ class ArmorMaterialLoader(FilediverMaterialLoaderInterface):
     material: Material = None
     unused_secondary_lut: Image = None
 
-    def load_material(self, resource_path: str) -> None:
+    def load_material(self, resource_path: Path) -> None:
         shader_script = bpy.data.texts.load(str(resource_path / "Helldivers2 shader script v1.0.6-1.py"))
         shader_script.use_fake_user = True
         self.shader_module = shader_script.as_module()
