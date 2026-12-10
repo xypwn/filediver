@@ -3060,25 +3060,35 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 		imgui.EndPopup()
 	}
 	imgui.SameLine()
+	if imgui.Button(fnt.I.Layers) {
+		imgui.OpenPopupStr("Sub windows")
+	}
+	imgui.SetItemTooltip("Sub-window visibility...")
+	imgui.SameLine()
 	if imgui.Checkbox(fnt.I.AllOut+" Auto-zoom", &pv.autoZoomEnabled) && pv.autoZoomEnabled {
 		pv.doAutoZoomNextFrame = true
 	}
 
-	imgui.SameLine()
-	imgui.BeginDisabledV(pv.numUdims <= 1)
-	label := "Visibility Masks Selection"
-	if pv.numUdims <= 1 || !pv.udimsSettingsShown {
-		label = "Show " + label
-	} else {
-		label = "Hide " + label
+	if imgui.BeginPopup("Sub windows") {
+		imgui.Text("Sub-window visibility")
+		imgui.BeginDisabledV(!pv.enableAnimation)
+		imgui.Checkbox(fnt.I.DirectionsRun+" Animations", &pv.stateMachineShown)
+		if !pv.enableAnimation {
+			imgui.SetItemTooltip("Animations can only be previewed on unit files or armor sets")
+		}
+		imgui.EndDisabled()
+
+		imgui.Checkbox(fnt.I.Settings+" Object Hierarchy", &pv.treeViewShown)
+
+		imgui.BeginDisabledV(pv.numUdims <= 1)
+		imgui.Checkbox(fnt.I.FolderEye+" Visibility Masks", &pv.udimsSettingsShown)
+		if pv.numUdims <= 1 {
+			imgui.SetItemTooltip("Unit has no visibility masks")
+		}
+		imgui.EndDisabled()
+		imgui.EndPopup()
 	}
-	if imgui.Button(label) {
-		pv.udimsSettingsShown = !pv.udimsSettingsShown
-	}
-	if pv.numUdims <= 1 {
-		imgui.SetItemTooltip("Unit has no visibility masks")
-	}
-	imgui.EndDisabled()
+
 	if !pv.udimsSettingsShown || !pv.udimsSettingsDrawn {
 		for i := range pv.udimsShown {
 			if pv.udimsSelected[i] {
@@ -3089,28 +3099,7 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 		}
 	}
 
-	imgui.SameLine()
-	label = "Tree View"
-	if !pv.treeViewShown {
-		label = "Show " + label
-	} else {
-		label = "Hide " + label
-	}
-	if imgui.Button(label) {
-		pv.treeViewShown = !pv.treeViewShown
-	}
-
 	if pv.enableAnimation {
-		imgui.SameLine()
-		label = "Animation Selector"
-		if !pv.stateMachineShown {
-			label = "Show " + label
-		} else {
-			label = "Hide " + label
-		}
-		if imgui.Button(label) {
-			pv.stateMachineShown = !pv.stateMachineShown
-		}
 		pv.animation.Update()
 	}
 
