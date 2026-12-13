@@ -21,7 +21,7 @@ func DrawTaskState[T any](name string, ts util.TaskState[T]) {
 		}
 		text += util.ProgressTaskStatusString(ts.TaskName, ts.Status)
 	}
-	imgui.TextUnformatted(text)
+	imgui.TextUnformatted(util.UpperFirst(text))
 	if ts.Progress == -1 {
 		imgui.ProgressBar(-1 * float32(imgui.Time()))
 	} else {

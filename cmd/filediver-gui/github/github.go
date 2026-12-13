@@ -25,7 +25,10 @@ type ReleaseAssetInfo struct {
 }
 
 // Fetches github release artifact information.
+//
 // Leave version empty to automatically resolve latest version.
+//
+// Only makes web requests if version is left empty.
 func (asset ReleaseAsset) FetchInfo(version string) (info ReleaseAssetInfo, err error) {
 	info.ReleaseAsset = asset
 

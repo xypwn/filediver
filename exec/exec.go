@@ -18,17 +18,18 @@ func (e *CommandNotRegisteredError) Error() string {
 	return fmt.Sprintf("exec: command %q not registered", e.CommandName)
 }
 
-type CommandStderrError struct {
+type CommandOutputError struct {
 	CommandName string
-	Stderr      []byte
+	OutputName  string
+	Output      []byte
 	Err         *exec.ExitError
 }
 
-func (e *CommandStderrError) Error() string {
-	return fmt.Sprintf("exec: command %q; stderr: %q", e.CommandName, e.Stderr)
+func (e *CommandOutputError) Error() string {
+	return fmt.Sprintf("exec: command %q; %s: %q", e.CommandName, e.OutputName, e.Output)
 }
 
-func (e *CommandStderrError) Unwrap() error {
+func (e *CommandOutputError) Unwrap() error {
 	return e.Err
 }
 
@@ -58,6 +59,8 @@ type AddOpts struct {
 	Name string
 	// Additional default env vars
 	DefaultExtraEnv []string
+	// Change default working directory (don't change if empty string)
+	DefaultWorkDir string
 }
 
 type CmdOpts struct {
@@ -89,8 +92,11 @@ const (
 	// Fill [CmdOutput.Combined] with stdout and stderr combined output.
 	CaptureCombinedOutput
 	// If an [*exec.ExitError] occurs, a [*CommandStderrError] wrapping
-	// it is returned. Implies CaptureStderr.
+	// it is returned. Implies [CaptureStderr].
 	WrapStderrOnExitErr
+	// Like [WrapStderrOnExitErr], but wraps and captures stdout and stderr.
+	// Implies [CaptureCombinedOutput].
+	WrapCombinedOnExitErr
 )
 
 type entry struct {
@@ -176,6 +182,10 @@ func (r *Runner) prepareCommand(optCtx *context.Context, name string, args []str
 		cmd.Env = append(cmd.Env, env...)
 	}
 
+	if entry.Opts.DefaultWorkDir != "" {
+		cmd.Dir = entry.Opts.DefaultWorkDir
+	}
+
 	if len(entry.Opts.DefaultExtraEnv) != 0 {
 		addEnv(cmd, entry.Opts.DefaultExtraEnv)
 	}
@@ -204,6 +214,13 @@ func (r *Runner) CommandContext(ctx context.Context, name string, args []string,
 //   - err is nil
 //   - err is of type [*exec.ExitError] (may be wrapped)
 func (r *Runner) Run(name string, args []string, opts CmdOpts, flags CmdRunFlags) (output *CmdOutput, err error) {
+	if flags&WrapStderrOnExitErr != 0 {
+		flags |= CaptureStderr
+	}
+	if flags&WrapCombinedOnExitErr != 0 {
+		flags |= CaptureCombinedOutput
+	}
+
 	cmd := r.prepareCommand(nil, name, args, opts)
 	if cmd.Err != nil {
 		return nil, cmd.Err
@@ -216,7 +233,7 @@ func (r *Runner) Run(name string, args []string, opts CmdOpts, flags CmdRunFlags
 	if flags&CaptureStdout != 0 {
 		stdoutWriters = append(stdoutWriters, &stdout)
 	}
-	if flags&(CaptureStderr|WrapStderrOnExitErr) != 0 {
+	if flags&CaptureStderr != 0 {
 		stdoutWriters = append(stdoutWriters, &stderr)
 	}
 	if flags&CaptureCombinedOutput != 0 {
@@ -228,13 +245,13 @@ func (r *Runner) Run(name string, args []string, opts CmdOpts, flags CmdRunFlags
 	cmd.Stderr = addWriters(cmd.Stderr, stderrWriters...)
 
 	err = cmd.Run()
-	if flags&(CaptureStdout|CaptureStderr|CaptureCombinedOutput|WrapStderrOnExitErr) != 0 {
+	if flags&(CaptureStdout|CaptureStderr|CaptureCombinedOutput) != 0 {
 		output = &CmdOutput{}
 	}
 	if flags&CaptureStdout != 0 {
 		output.Stdout = stdout.Bytes()
 	}
-	if flags&(CaptureStderr|WrapStderrOnExitErr) != 0 {
+	if flags&CaptureStderr != 0 {
 		output.Stderr = stderr.Bytes()
 	}
 	if flags&CaptureCombinedOutput != 0 {
@@ -242,16 +259,23 @@ func (r *Runner) Run(name string, args []string, opts CmdOpts, flags CmdRunFlags
 	}
 	if err != nil {
 		if exiterr, ok := err.(*exec.ExitError); ok {
-			if flags&WrapStderrOnExitErr != 0 {
-				return output, &CommandStderrError{
+			if flags&(WrapStderrOnExitErr|WrapCombinedOnExitErr) != 0 {
+				outputErr := &CommandOutputError{
 					CommandName: name,
-					Stderr:      stderr.Bytes(),
 					Err:         exiterr,
 				}
+				if flags&WrapStderrOnExitErr != 0 {
+					outputErr.OutputName = "stderr"
+					outputErr.Output = stderr.Bytes()
+				}
+				if flags&WrapCombinedOnExitErr != 0 {
+					outputErr.OutputName = "combined output"
+					outputErr.Output = combined.Bytes()
+				}
+				return output, outputErr
 			}
-		} else {
-			return nil, err
 		}
+		return nil, err
 	}
 	return output, err
 }

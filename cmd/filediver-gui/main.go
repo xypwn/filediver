@@ -29,6 +29,7 @@ import (
 	"github.com/ncruces/zenity"
 	"github.com/skratchdot/open-golang/open"
 	"github.com/xypwn/filediver/app/appconfig"
+	"github.com/xypwn/filediver/app/extensions"
 	"github.com/xypwn/filediver/appicons"
 	fnt "github.com/xypwn/filediver/cmd/filediver-gui/fonts"
 	"github.com/xypwn/filediver/cmd/filediver-gui/github"
@@ -73,12 +74,6 @@ var (
 		stingray.Sum("package"):      "A package contains references to a bunch of other files.",
 	}
 )
-
-const ffmpegFeatures = `- Preview video
-- Convert audio to OGG/AAC/MP3
-- Convert video to MP4`
-
-const scriptsDistFeatures = `- Export models (units/geometry_groups/prefabs/levels) and materials to .blend (Blender)`
 
 type checkForUpdatesResult struct {
 	newVersion  string
@@ -140,6 +135,13 @@ func selfUpdateTask(ctx util.ProgressContext, url, oldExeInfoPath string) (resEx
 	return exePath, nil
 }
 
+type extension struct {
+	*extensions.Extension
+	widget             widgets.Extension
+	description        string
+	initiallyInstalled bool
+}
+
 type guiApp struct {
 	showErrorPopup func(error)
 
@@ -185,11 +187,11 @@ type guiApp struct {
 
 	logger *Logger
 
-	downloadsDir               string
-	ffmpegExtensionWidget      *widgets.Extension
-	scriptsDistExtensionWidget *widgets.Extension
-	prevFfmpegDownloaded       bool
-	prevScriptsDistDownloaded  bool
+	homeDir                   string
+	extensionsDir             string
+	extensions                map[string]*extension
+	prevFfmpegDownloaded      bool
+	prevScriptsDistDownloaded bool
 
 	runner *exec.Runner
 
@@ -239,7 +241,9 @@ func newGUIApp(showErrorPopup func(error)) *guiApp {
 		extractorConfig:            extractorConfig,
 		extractorConfigPath:        filepath.Join(xdg.DataHome, "filediver", "extractor_config.json"),
 		logger:                     NewLogger(),
-		downloadsDir:               filepath.Join(xdg.DataHome, "filediver"),
+		homeDir:                    filepath.Join(xdg.DataHome, "filediver"),
+		extensionsDir:              filepath.Join(xdg.DataHome, "filediver", "extensions"),
+		extensions:                 make(map[string]*extension),
 		runner:                     exec.NewRunner(),
 		popupManager:               imutils.NewPopupManager(),
 		toolsHashConverterState:    widgets.NewHashConverter(),
@@ -284,60 +288,27 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 	}
 
 	// Init extension info
-	{
-		ffmpegAsset := github.ReleaseAsset{}
-		var ffmpegVersion string
-		if runtime.GOARCH != "amd64" {
-			a.showErrorPopup(fmt.Errorf("unsupported CPU architecture: %v", runtime.GOARCH))
+	for _, ext := range []*extensions.Extension{
+		extensions.FFmpeg(),
+		extensions.FilediverScripts(version),
+	} {
+		if ext.Err != nil {
+			a.showErrorPopup(ext.Err)
+			continue
 		}
-		if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
-			a.showErrorPopup(fmt.Errorf("unsupported operating system: %v", runtime.GOOS))
+		a.extensions[ext.Name] = &extension{
+			Extension: ext,
+			widget:    *widgets.NewExtension(a.ctx, a.extensionsDir, ext),
 		}
-		if runtime.GOOS == "windows" {
-			ffmpegAsset.User = "xypwn"
-			ffmpegAsset.Repo = "ffmpeg-bink2-builds"
-			ffmpegVersion = "v0.0.3"
-			ffmpegAsset.Filename = "ffmpeg-bink2-windows.zip"
-		} else {
-			ffmpegAsset.User = "BtbN"
-			ffmpegAsset.Repo = "FFmpeg-Builds"
-			ffmpegVersion = "latest"
-			ffmpegAsset.Filename = "ffmpeg-master-latest-linux64-gpl.tar.xz"
-		}
-		ffmpegInfo, err := ffmpegAsset.FetchInfo(ffmpegVersion)
-		if err != nil {
-			a.showErrorPopup(err)
-		}
-
-		scriptsDistAsset := github.ReleaseAsset{}
-		scriptsDistAsset.User = "xypwn"
-		scriptsDistAsset.Repo = "filediver"
-		if runtime.GOOS == "windows" {
-			scriptsDistAsset.Filename = "scripts-dist-windows.zip"
-		} else {
-			scriptsDistAsset.Filename = "scripts-dist-linux.tar.xz"
-		}
-		var scriptsDistInfo github.ReleaseAssetInfo
-		if version != "" {
-			var err error
-			scriptsDistInfo, err = scriptsDistAsset.FetchInfo(version)
-			if err != nil {
-				a.showErrorPopup(err)
-			}
-		}
-
-		a.ffmpegExtensionWidget = widgets.NewExtension(a.ctx, a.downloadsDir, "ffmpeg", ffmpegInfo, true)
-		a.scriptsDistExtensionWidget = widgets.NewExtension(a.ctx, a.downloadsDir, "filediver-scripts", scriptsDistInfo, true)
 	}
-
-	// Delete legacy extensions
-	if err := detectAndMaybeDeleteLegacyExtensions(a.downloadsDir); err != nil {
-		a.showErrorPopup(err)
-	}
+	a.extensions["ffmpeg"].description = `- Preview video
+- Convert audio to OGG/AAC/MP3
+- Convert video to MP4`
+	a.extensions["filediver-scripts"].description = `- Export models (units/geometry_groups/prefabs/levels) and materials to .blend (Blender)`
 
 	// Delete old executable
 	if err := func() error {
-		oldExePtrPath := filepath.Join(a.downloadsDir, "old_executable")
+		oldExePtrPath := filepath.Join(a.homeDir, "old_executable")
 		if oldExe, err := os.ReadFile(oldExePtrPath); err == nil {
 			var err error
 			for range 5 {
@@ -363,12 +334,24 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 	}
 
 	// Detect extensions
-	a.prevFfmpegDownloaded = a.ffmpegExtensionWidget.HaveRequestedVersion()
-	a.prevScriptsDistDownloaded = a.scriptsDistExtensionWidget.HaveRequestedVersion()
+	var anyExtNeedUpdate bool
+	for _, ext := range a.extensions {
+		instVer, err := ext.GetInstalledVersion(filepath.Join(a.extensionsDir, ext.Subdir))
+		if err != nil {
+			a.showErrorPopup(err)
+			continue
+		}
+		ext.initiallyInstalled = instVer == ext.WantVersion
+		if !ext.initiallyInstalled {
+			anyExtNeedUpdate = true
+		}
+	}
 	a.redetectRunnerProgs()
+	if version != "" && anyExtNeedUpdate {
+		a.popupManager.Open["Missing or out of date extensions"] = true
+	}
+
 	if version != "" {
-		a.popupManager.Open["Missing or out of date extensions"] =
-			!a.ffmpegExtensionWidget.HaveRequestedVersion() || !a.scriptsDistExtensionWidget.HaveRequestedVersion()
 		a.popupManager.Open["Welcome to Filediver GUI"] = true
 	}
 
@@ -542,41 +525,19 @@ func (a *guiApp) onDraw(state *imgui_wrapper.State) {
 }
 
 func (a *guiApp) redetectRunnerProgs() {
-	var ffmpegBasePath string
-	switch runtime.GOOS {
-	case "windows":
-		ffmpegBasePath = a.ffmpegExtensionWidget.Dir()
-	case "linux":
-		ffmpegBasePath = filepath.Join(a.ffmpegExtensionWidget.Dir(), "bin")
-	}
-
-	addProgFromDirOrLocal := func(dir, name string, args []string, opts exec.AddOpts) {
-		if !a.runner.Add(append([]string{filepath.Join(dir, name)}, args...), opts) {
-			// Try to use a local instance if the extension isn't installed
-			a.runner.Add(append([]string{name}, args...), opts)
+	for _, ext := range a.extensions {
+		if err := ext.AddToRunner(a.runner, filepath.Join(a.extensionsDir, ext.Subdir)); err != nil {
+			// TODO: Do we do something here?
 		}
 	}
 
-	addProgFromDirOrLocal(
-		ffmpegBasePath, "ffmpeg",
-		[]string{"-y", "-hide_banner", "-loglevel", "error"},
-		exec.AddOpts{Name: "ffmpeg"},
-	)
-	addProgFromDirOrLocal(
-		ffmpegBasePath, "ffprobe",
-		[]string{"-hide_banner", "-loglevel", "error"},
-		exec.AddOpts{Name: "ffprobe"},
-	)
-
-	blenderImporterArgs := []string{filepath.Join(a.scriptsDistExtensionWidget.Dir(), "hd2_accurate_blender_importer", "hd2_accurate_blender_importer")}
 	if value := os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND"); value != "" {
 		// Custom blender importer path (intended for dev only)
 		if args, err := shellwords.Parse(value); err == nil && len(args) >= 1 {
 			a.logger.Infof("Using custom blender importer command: %v", args)
-			blenderImporterArgs = args
+			a.runner.Add(args, exec.AddOpts{Name: "hd2_accurate_blender_importer"})
 		}
 	}
-	a.runner.Add(blenderImporterArgs, exec.AddOpts{Name: "hd2_accurate_blender_importer"})
 }
 
 // We use state tracking for allSelectedForExport
@@ -1452,7 +1413,7 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 					}
 					if imgui.ButtonV(fnt.I.Download+" Self-Update", imutils.SVec2(250, 0)) {
 						a.selfUpdateEx = util.GoTask(a.ctx, func(ctx util.ProgressContext) (string, error) {
-							return selfUpdateTask(ctx, checkUpdatesSt.Res.downloadUrl, filepath.Join(a.downloadsDir, "old_executable"))
+							return selfUpdateTask(ctx, checkUpdatesSt.Res.downloadUrl, filepath.Join(a.homeDir, "old_executable"))
 						})
 					}
 				} else {
@@ -1532,17 +1493,15 @@ func (a *guiApp) drawExtensionsWarningPopup() {
 	a.popupManager.Popup("Missing or out of date extensions", func(close func()) {
 		imgui.PushTextWrapPos()
 		imgui.TextUnformatted("The following recommended extensions are missing or out of date:")
-		if !a.ffmpegExtensionWidget.HaveRequestedVersion() {
-			imgui.TextWrapped("FFmpeg")
-			imgui.Indent()
-			imgui.TextWrapped(ffmpegFeatures)
-			imgui.Unindent()
-		}
-		if !a.scriptsDistExtensionWidget.HaveRequestedVersion() {
-			imgui.TextWrapped("ScriptsDist")
-			imgui.Indent()
-			imgui.TextWrapped(scriptsDistFeatures)
-			imgui.Unindent()
+
+		for _, k := range slices.Sorted(maps.Keys(a.extensions)) {
+			ext := a.extensions[k]
+			if !ext.initiallyInstalled {
+				imgui.TextWrapped(ext.PrettyName)
+				imgui.Indent()
+				imgui.TextWrapped(ext.description)
+				imgui.Unindent()
+			}
 		}
 		imgui.TextUnformatted("You can download these extensions by clicking \"Manage extensions\", or by going to Settings->Extensions.")
 		imgui.Separator()
@@ -1560,13 +1519,14 @@ func (a *guiApp) drawExtensionsWarningPopup() {
 func (a *guiApp) drawExtensionsPopup() {
 	imutils.SetNextWindowPosCenter()
 	if a.popupManager.Popup("Extensions", func(close func()) {
-		a.ffmpegExtensionWidget.DrawAndUpdate("FFmpeg", ffmpegFeatures)
-		imgui.Separator()
-		a.scriptsDistExtensionWidget.DrawAndUpdate("ScriptsDist", scriptsDistFeatures)
-		imgui.Separator()
+		for _, k := range slices.Sorted(maps.Keys(a.extensions)) {
+			ext := a.extensions[k]
+			ext.widget.DrawAndUpdate(ext.description)
+			imgui.Separator()
+		}
 		if imgui.ButtonV(fnt.I.FolderOpen+" Open extensions folder", imgui.NewVec2(imgui.ContentRegionAvail().X, 0)) {
-			_ = os.MkdirAll(a.downloadsDir, os.ModePerm)
-			if err := open.Start(a.downloadsDir); err != nil {
+			_ = os.MkdirAll(a.extensionsDir, os.ModePerm)
+			if err := open.Start(a.extensionsDir); err != nil {
 				a.showErrorPopup(err)
 			}
 		}
@@ -1746,8 +1706,8 @@ func (a *guiApp) drawAboutPopup() {
 	}, imgui.WindowFlagsNoMove, true)
 }
 
-func detectAndMaybeDeleteLegacyExtensions(downloadsDir string) error {
-	dlDir, err := os.ReadDir(downloadsDir)
+func detectAndMaybeDeleteLegacyExtensions(homeDir string) error {
+	dlDir, err := os.ReadDir(homeDir)
 	if err != nil {
 		return err
 	}
@@ -1761,9 +1721,23 @@ func detectAndMaybeDeleteLegacyExtensions(downloadsDir string) error {
 		name := strings.TrimSuffix(ent.Name(), ext)
 		_, err := strconv.Atoi(name)
 		if err == nil {
-			toDelete = append(toDelete, filepath.Join(downloadsDir, ent.Name()))
+			toDelete = append(toDelete, filepath.Join(homeDir, ent.Name()))
 		}
 	}
+
+	legacyV2Exts := []string{"filediver-scripts", "ffmpeg"}
+	for _, ent := range dlDir {
+		if ent.IsDir() {
+			if slices.Contains(legacyV2Exts, ent.Name()) {
+				toDelete = append(toDelete, filepath.Join(homeDir, ent.Name()))
+			}
+		} else {
+			if before, ok := strings.CutSuffix(ent.Name(), "_version"); ok && slices.Contains(legacyV2Exts, before) {
+				toDelete = append(toDelete, filepath.Join(homeDir, ent.Name()))
+			}
+		}
+	}
+
 	if len(toDelete) == 0 {
 		return nil
 	}
@@ -1842,6 +1816,11 @@ func main() {
 			onError(fmt.Errorf("panic: %v\nstack trace: %s", err, debug.Stack()))
 		}
 	}()
+
+	// Delete legacy extensions
+	if err := detectAndMaybeDeleteLegacyExtensions(filepath.Join(xdg.DataHome, "filediver")); err != nil {
+		onError(err)
+	}
 
 	app := newGUIApp(onError)
 	defer app.Delete()

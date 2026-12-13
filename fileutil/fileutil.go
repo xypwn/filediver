@@ -2,10 +2,13 @@ package fileutil
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash"
+	"hash/fnv"
 	"io"
-	"math"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -80,6 +83,8 @@ func Download(ctx util.ProgressContext, dest, url string, perms int, progressSta
 }
 
 func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstDir bool) (files []string, err error) {
+	ctx.SetProgress(-1, "extracting")
+
 	var arEx archives.Extractor
 	{
 		var ok bool
@@ -93,13 +98,6 @@ func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstD
 		}
 	}
 
-	// Limited exponential growth function, since we have to
-	// guess the number of files in the archive.
-	// 0 at x = 0, 1 at x = ∞, 0.5 at x = lambda.
-	limitedExponential := func(x, lambda float64) float64 {
-		return 1 - math.Pow(2, -x/lambda)
-	}
-
 	var extractedFileNames []string
 	arR, err := os.Open(arPath)
 	if err != nil {
@@ -107,7 +105,6 @@ func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstD
 	}
 	defer arR.Close()
 
-	progCtx := ctx
 	if err := arEx.Extract(ctx, arR, func(ctxCtx context.Context, fInfo archives.FileInfo) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -144,10 +141,79 @@ func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstD
 			return err
 		}
 		extractedFileNames = append(extractedFileNames, nameInArchive)
-		progCtx.SetProgress(limitedExponential(float64(len(extractedFileNames)), 5), "")
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 	return extractedFileNames, nil
+}
+
+type VisitFunc func(path string, info fs.FileInfo) (bool, error)
+
+func DirHash(dir string, visit VisitFunc) (uint64, error) {
+	hashWriteFile := func(h hash.Hash, path, relPath string) error {
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+
+		if err := binary.Write(h, binary.LittleEndian, int64(len(relPath))); err != nil {
+			return err
+		}
+		h.Write([]byte(relPath))
+
+		info, err := f.Stat()
+		if err != nil {
+			return err
+		}
+
+		if err := binary.Write(h, binary.LittleEndian, uint32(info.Mode())); err != nil {
+			return err
+		}
+
+		if err := binary.Write(h, binary.LittleEndian, info.Size()); err != nil {
+			return err
+		}
+		_, err = io.Copy(h, f)
+		return err
+	}
+
+	if visit == nil {
+		visit = func(path string, info fs.FileInfo) (bool, error) { return true, nil }
+	}
+	hash := fnv.New64a()
+	if err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		relPath, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		shouldVisit, err := visit(relPath, info)
+		if err != nil {
+			if err == filepath.SkipAll || err == filepath.SkipDir {
+				return fmt.Errorf("%w (wrapped by DirHash)", err)
+			}
+			return err
+		}
+		if !shouldVisit {
+			if info.IsDir() {
+				return filepath.SkipDir
+			} else {
+				return nil
+			}
+		}
+		if !info.IsDir() {
+			if err := hashWriteFile(hash, path, relPath); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return 0, err
+	}
+	return hash.Sum64(), nil
 }
