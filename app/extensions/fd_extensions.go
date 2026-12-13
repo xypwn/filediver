@@ -198,13 +198,13 @@ func FilediverScripts(filediverVersion string) *Extension {
 		}
 		if uvInfo.ResolvedVersion != presentScriptsVer {
 			ctx.PushTask("installing filediver scripts")
-			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, scriptsInfo.Filename), scriptsInfo.DownloadUrl, true); err != nil {
+			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, scriptsInfo.Filename), scriptsInfo.DownloadUrl, false); err != nil {
 				return nil, err
 			}
 			ctx.PopTask()
 
 			ctx.PushTask("installing filediver scripts resources")
-			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, scriptsResourcesInfo.Filename), scriptsResourcesInfo.DownloadUrl, true); err != nil {
+			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, scriptsResourcesInfo.Filename), scriptsResourcesInfo.DownloadUrl, false); err != nil {
 				return nil, err
 			}
 			ctx.PopTask()
