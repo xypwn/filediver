@@ -3060,25 +3060,52 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 		imgui.EndPopup()
 	}
 	imgui.SameLine()
-	if imgui.Checkbox(fnt.I.AllOut+" Auto-zoom", &pv.autoZoomEnabled) && pv.autoZoomEnabled {
-		pv.doAutoZoomNextFrame = true
+	imgui.BeginDisabledV(!pv.enableAnimation)
+	if imgui.Button(fnt.I.DirectionsRun) {
+		pv.stateMachineShown = !pv.stateMachineShown
 	}
-
-	imgui.SameLine()
-	imgui.BeginDisabledV(pv.numUdims <= 1)
-	label := "Visibility Masks Selection"
-	if pv.numUdims <= 1 || !pv.udimsSettingsShown {
-		label = "Show " + label
+	if !pv.enableAnimation {
+		imgui.SetItemTooltip("Animations can only be previewed on unit files or armor sets")
 	} else {
-		label = "Hide " + label
+		show := "Show"
+		if pv.stateMachineShown {
+			show = "Hide"
+		}
+		imgui.SetItemTooltip(show + " Animations")
 	}
-	if imgui.Button(label) {
+	imgui.EndDisabled()
+	imgui.SameLine()
+
+	if imgui.Button(fnt.I.AccountTree) {
+		pv.treeViewShown = !pv.treeViewShown
+	}
+	show := "Show"
+	if pv.treeViewShown {
+		show = "Hide"
+	}
+	imgui.SetItemTooltip(show + " Object Hierarchy")
+	imgui.SameLine()
+
+	imgui.BeginDisabledV(pv.numUdims <= 1)
+	if imgui.Button(fnt.I.FolderEye) {
 		pv.udimsSettingsShown = !pv.udimsSettingsShown
 	}
 	if pv.numUdims <= 1 {
 		imgui.SetItemTooltip("Unit has no visibility masks")
+	} else {
+		show := "Show"
+		if pv.udimsSettingsShown {
+			show = "Hide"
+		}
+		imgui.SetItemTooltip(show + " Visibility Masks")
 	}
 	imgui.EndDisabled()
+	imgui.SameLine()
+
+	if imgui.Checkbox(fnt.I.AllOut+" Auto-zoom", &pv.autoZoomEnabled) && pv.autoZoomEnabled {
+		pv.doAutoZoomNextFrame = true
+	}
+
 	if !pv.udimsSettingsShown || !pv.udimsSettingsDrawn {
 		for i := range pv.udimsShown {
 			if pv.udimsSelected[i] {
@@ -3089,28 +3116,7 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 		}
 	}
 
-	imgui.SameLine()
-	label = "Tree View"
-	if !pv.treeViewShown {
-		label = "Show " + label
-	} else {
-		label = "Hide " + label
-	}
-	if imgui.Button(label) {
-		pv.treeViewShown = !pv.treeViewShown
-	}
-
 	if pv.enableAnimation {
-		imgui.SameLine()
-		label = "Animation Selector"
-		if !pv.stateMachineShown {
-			label = "Show " + label
-		} else {
-			label = "Hide " + label
-		}
-		if imgui.Button(label) {
-			pv.stateMachineShown = !pv.stateMachineShown
-		}
 		pv.animation.Update()
 	}
 
@@ -3359,7 +3365,7 @@ func (pv *UnitPreviewState) drawNodeTree(curr unitPreviewNode, nodeId stingray.F
 
 func (pv *UnitPreviewState) drawTreeViewEditor() {
 	defer imgui.End()
-	if pv.treeViewDrawn = imgui.BeginV(fnt.I.Settings+" Tree View", &pv.treeViewShown, 0); !pv.treeViewDrawn {
+	if pv.treeViewDrawn = imgui.BeginV(fnt.I.AccountTree+" Object Hierarchy", &pv.treeViewShown, 0); !pv.treeViewDrawn {
 		return
 	}
 	pv.drawNodeTree(pv.root, pv.rootHash, pv.root.matrix)
