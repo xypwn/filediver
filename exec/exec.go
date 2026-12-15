@@ -234,7 +234,7 @@ func (r *Runner) Run(name string, args []string, opts CmdOpts, flags CmdRunFlags
 		stdoutWriters = append(stdoutWriters, &stdout)
 	}
 	if flags&CaptureStderr != 0 {
-		stdoutWriters = append(stdoutWriters, &stderr)
+		stderrWriters = append(stderrWriters, &stderr)
 	}
 	if flags&CaptureCombinedOutput != 0 {
 		stdoutWriters = append(stdoutWriters, &combined)
