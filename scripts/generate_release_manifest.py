@@ -20,12 +20,21 @@ if __name__ == "__main__":
     argp = argparse.ArgumentParser("generate_manifest")
     argp.add_argument("scripts")
     argp.add_argument("resources")
+    argp.add_argument("--values", action="extend", nargs="+", type=str)
     args = argp.parse_args()
     assert isinstance(args.scripts, str)
     assert isinstance(args.resources, str)
+    assert isinstance(args.values, list)
 
     with open("release-manifest.json", "w") as f:
-        json.dump({
-            "ScriptsHash":         files_hash(args.scripts.splitlines()),
-            "ScriptResourcesHash": files_hash(args.resources.splitlines()),
-        }, f)
+        data = {
+            "ScriptsHash":          files_hash(args.scripts.splitlines()),
+            "ScriptResourcesHash":  files_hash(args.resources.splitlines()),
+        }
+        for value in args.values:
+            assert isinstance(value, str)
+            sp = value.split("=", maxsplit=2)
+            if len(sp) != 2:
+                print(f"Skipping invalid value {value!r}")
+            data[sp[0]] = sp[1]
+        json.dump(data, f)

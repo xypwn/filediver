@@ -87,7 +87,8 @@ jobs:
         FD_RESOURCES="$(find scripts -name "*.blend" -o -name "Helldivers2 shader script v1.0.6-1.py")"
         echo "$FD_SCRIPTS"   | tar -cJf filediver-scripts.tar.xz -T -
         echo "$FD_RESOURCES" | tar -cJf filediver-scripts-resources.tar.xz -T -
-        uv run scripts/generate_release_manifest.py "$FD_SCRIPTS" "$FD_RESOURCES"
+        uv run scripts/generate_release_manifest.py "$FD_SCRIPTS" "$FD_RESOURCES" \
+          --values ScriptsPythonVersion=3.11.16 ScriptsUvVersion=0.13.13
     - name: Upload archive
       uses: softprops/action-gh-release@v3
       if: startsWith(github.ref, 'refs/tags/')
