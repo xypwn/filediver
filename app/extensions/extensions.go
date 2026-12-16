@@ -25,8 +25,8 @@ type Extension struct {
 	// ===================================================== //
 	// Base functions. DO NOT CALL THESE AS AN API CONSUMER. //
 	// ===================================================== //
-	BaseInstallFunc    func(ctx util.ProgressContext, dir string) (*InstallResult, error)
-	BaseAddAddToRunner func(runner *exec.Runner, dir string) error
+	BaseInstallFunc     func(ctx util.ProgressContext, dir string) (*InstallResult, error)
+	BaseAddToRunnerFunc func(runner *exec.Runner, dir string) error
 }
 
 func (ex *Extension) GetInstalledVersion(dir string) (string, error) {
@@ -72,7 +72,7 @@ func (ex *Extension) GetDiskUsage(dir string) (int64, error) {
 }
 
 func (ex *Extension) AddToRunner(runner *exec.Runner, dir string) error {
-	return ex.BaseAddAddToRunner(runner, dir)
+	return ex.BaseAddToRunnerFunc(runner, dir)
 }
 
 func downloadAndInstallArchive(ctx util.ProgressContext, outDir, tempArPath, url string, stripFirstDir bool) error {

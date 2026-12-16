@@ -53,7 +53,7 @@ func FFmpeg() (*Extension, error) {
 		}
 		return &InstallResult{}, nil
 	}
-	ex.BaseAddAddToRunner = func(runner *exec.Runner, dir string) error {
+	ex.BaseAddToRunnerFunc = func(runner *exec.Runner, dir string) error {
 		exeDir := dir
 		if runtime.GOOS == "linux" {
 			exeDir = filepath.Join(exeDir, "bin")
@@ -251,7 +251,7 @@ func FilediverScripts(filediverVersion string) (*Extension, error) {
 
 		return &InstallResult{}, nil
 	}
-	ex.BaseAddAddToRunner = func(runner *exec.Runner, dir string) error {
+	ex.BaseAddToRunnerFunc = func(runner *exec.Runner, dir string) error {
 		return addUvCmdToRunner(runner, dir, "hd2_accurate_blender_importer", []string{"run", "scripts/hd2_accurate_blender_importer.py"})
 	}
 	return ex, nil
