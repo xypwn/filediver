@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/xypwn/filediver/cmd/filediver-gui/github" // TODO: Move outside of filediver-gui
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/fileutil"
+	"github.com/xypwn/filediver/github"
 	"github.com/xypwn/filediver/util"
 )
 
