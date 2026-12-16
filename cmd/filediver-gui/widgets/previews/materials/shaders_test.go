@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	os_exec "os/exec"
 	"path"
 	"regexp"
 	"strconv"
@@ -27,8 +28,11 @@ func init() {
 		os.Stderr,
 	)
 	runner = exec.NewRunner()
-	if ok := runner.Add("glslangValidator"); !ok {
-		prt.Fatalf("glslangValidator not found. Download it from https://github.com/KhronosGroup/glslang/releases/latest and either place glslangValidator.exe in the cmd/filediver-gui/widgets/previews/materials folder or add it to your Path to run tests")
+	opts := exec.AddOpts{Name: "glslangValidator"}
+	if ok := runner.Add([]string{"glslangValidator"}, opts); !ok {
+		if ok := runner.Add([]string{"glslang"}, opts); !ok {
+			prt.Fatalf("glslangValidator not found. Download it from https://github.com/KhronosGroup/glslang/releases/latest and either place glslangValidator.exe or glslang.exe in the cmd/filediver-gui/widgets/previews/materials folder or add it to your Path to run tests")
+		}
 	}
 }
 
@@ -41,10 +45,17 @@ type shader struct {
 var lineNumRegex = regexp.MustCompile(`0:(\d+)`)
 
 func (s shader) validate() error {
-	stdout := bytes.Buffer{}
-	err := runner.Run("glslangValidator", &stdout, bytes.NewBuffer(s.source), "--stdin", "-S", s.stage)
+	output, err := runner.Run(
+		"glslangValidator",
+		[]string{"--stdin", "-S", s.stage},
+		exec.CmdOpts{Stdin: bytes.NewReader(s.source)},
+		exec.CaptureStdout,
+	)
 	if err != nil {
-		result := stdout.String()
+		if _, ok := err.(*os_exec.ExitError); !ok {
+			return err
+		}
+		result := string(output.Stdout)
 		matches := lineNumRegex.FindAllStringSubmatchIndex(result, -1)
 		parsedStdout := strings.Builder{}
 		for i, match := range matches {

@@ -1,20 +1,21 @@
-from .filediver_material_loader_interface import FilediverMaterialLoaderInterface
-
+from pathlib import Path
+from random import randint
 from typing import Dict, Optional
 
+import bpy
 from bpy.types import (
     BlendData,
     Material,
     ShaderNodeTexImage,
 )
-import bpy
 
-from random import randint
+from .filediver_material_loader_interface import FilediverMaterialLoaderInterface
+
 
 class LutSkinMaterialLoader(FilediverMaterialLoaderInterface):
     material: Material = None
 
-    def load_material(self, resource_path: str) -> None:
+    def load_material(self, resource_path: Path) -> None:
         if f"HD2 {self.key()}" not in bpy.data.materials:
             with bpy.data.libraries.load(str(resource_path / "Helldivers2 Shader v1.0.5.blend")) as (shader_blend, our_blend):
                 our_blend: BlendData # not actually but they share member names 

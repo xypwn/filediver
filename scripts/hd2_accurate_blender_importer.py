@@ -807,13 +807,14 @@ def main():
     parser.add_argument("--debug", action="store_true", help="Export debug data")
     parser.add_argument("--packall", action="store_true", help="Pack all images")
     parser.add_argument("--keep-fake-users", action="store_true", help="Keep fake user setting (increases filesize but allows usage of other materials/node groups when building new shaders)")
-
-    script_path = Path(os.path.realpath(__file__)).parent
-    resource_path = script_path / "resources"
+    parser.add_argument("--resource-path", type=Path, help="Resource path (defaults to dirname(__file__)/resources)")
 
     args = parser.parse_args()
     input_model: Path = args.input_model
     output: Path = args.output
+
+    script_path = Path(os.path.realpath(__file__)).parent
+    resource_path = args.resource_path or (script_path / "resources")
 
     print("Beginning import...")
 

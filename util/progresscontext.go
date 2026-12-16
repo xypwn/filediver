@@ -22,6 +22,8 @@ type ProgressContext interface {
 	PushTask(name string)
 	// PopTask must be deferred to undo PushTask after
 	// all progress has been written.
+	//
+	// Resets current progress.
 	PopTask()
 }
 
@@ -85,6 +87,8 @@ func (pc *progressContext) PushTask(name string) {
 func (pc *progressContext) PopTask() {
 	pc.mu.Lock()
 	defer pc.mu.Unlock()
+	pc.progress = -1
+	pc.status = ""
 	if len(pc.taskName) == 0 {
 		panic("PopTask called without prior PushTask")
 	}
