@@ -1,17 +1,22 @@
 package extensions
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
+	"strings"
 
 	"github.com/xypwn/filediver/cmd/filediver-gui/github" // TODO: Move outside of filediver-gui
 	"github.com/xypwn/filediver/exec"
+	"github.com/xypwn/filediver/fileutil"
 	"github.com/xypwn/filediver/util"
 )
-
-var reScriptsCombinedVersion = regexp.MustCompile(`(.+) \(uv (.+)\)`)
 
 func FFmpeg() *Extension {
 	ex := &Extension{
@@ -20,26 +25,25 @@ func FFmpeg() *Extension {
 		Subdir:     "ffmpeg",
 	}
 
-	ghAsset := github.ReleaseAsset{}
-	var ffmpegVersion string
+	ghAsset := github.ReleaseAsset{
+		Repository: github.Repository{
+			User: "xypwn",
+			Repo: "ffmpeg-bink2-builds",
+		},
+	}
+	ffmpegVersion := "v0.0.4"
 	if runtime.GOARCH != "amd64" {
 		ex.Err = fmt.Errorf("unsupported CPU architecture: %v", runtime.GOARCH)
 		return ex
 	}
-	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
+	switch runtime.GOOS {
+	case "windows":
+		ghAsset.Filename = "ffmpeg-bink2-windows.zip"
+	case "linux":
+		ghAsset.Filename = "ffmpeg-bink2-linux.tar.gz"
+	default:
 		ex.Err = fmt.Errorf("unsupported operating system: %v", runtime.GOOS)
 		return ex
-	}
-	if runtime.GOOS == "windows" {
-		ghAsset.User = "xypwn"
-		ghAsset.Repo = "ffmpeg-bink2-builds"
-		ffmpegVersion = "v0.0.3"
-		ghAsset.Filename = "ffmpeg-bink2-windows.zip"
-	} else {
-		ghAsset.User = "BtbN"
-		ghAsset.Repo = "FFmpeg-Builds"
-		ffmpegVersion = "latest"
-		ghAsset.Filename = "ffmpeg-master-latest-linux64-gpl.tar.xz"
 	}
 	ghInfo, err := ghAsset.FetchInfo(ffmpegVersion)
 	if err != nil {
@@ -85,7 +89,8 @@ func FilediverScripts(filediverVersion string) *Extension {
 	}
 
 	var scriptsInfo github.ReleaseAssetInfo
-	var scriptsResourcesInfo github.ReleaseAssetInfo
+	var scriptResourcesInfo github.ReleaseAssetInfo
+	var releaseManifestInfo github.ReleaseAssetInfo
 	if filediverVersion != "" {
 		var err error
 		scriptsInfo, err = (github.ReleaseAsset{
@@ -99,12 +104,23 @@ func FilediverScripts(filediverVersion string) *Extension {
 			ex.Err = err
 			return ex
 		}
-		scriptsResourcesInfo, err = (github.ReleaseAsset{
+		scriptResourcesInfo, err = (github.ReleaseAsset{
 			Repository: github.Repository{
 				User: "xypwn",
 				Repo: "filediver",
 			},
 			Filename: "filediver-scripts-resources.tar.xz",
+		}).FetchInfo(filediverVersion)
+		if err != nil {
+			ex.Err = err
+			return ex
+		}
+		releaseManifestInfo, err = (github.ReleaseAsset{
+			Repository: github.Repository{
+				User: "xypwn",
+				Repo: "filediver",
+			},
+			Filename: "release-manifest.json",
 		}).FetchInfo(filediverVersion)
 		if err != nil {
 			ex.Err = err
@@ -128,13 +144,8 @@ func FilediverScripts(filediverVersion string) *Extension {
 	} else {
 		uvAsset.Filename = "uv-x86_64-unknown-linux-musl.tar.gz"
 	}
-	uvInfo, err := uvAsset.FetchInfo("0.13.13")
-	if err != nil {
-		ex.Err = err
-		return ex
-	}
 
-	ex.WantVersion = fmt.Sprintf("%s (uv %s)", scriptsInfo.ResolvedVersion, uvInfo.ResolvedVersion)
+	ex.WantVersion = scriptsInfo.ResolvedVersion
 
 	addUvCmdToRunner := func(runner *exec.Runner, dir string, name string, args []string) error {
 		uvDir := filepath.Join(dir, "uv_data")
@@ -143,6 +154,7 @@ func FilediverScripts(filediverVersion string) *Extension {
 			exec.AddOpts{
 				Name: name,
 				DefaultExtraEnv: []string{
+					"LANG=C",
 					"UV_CACHE_DIR=" + filepath.Join(uvDir, "cache"),
 					"UV_CREDENTIALS_DIR=" + filepath.Join(uvDir, "credentials"),
 					"UV_INSTALL_DIR=" + filepath.Join(uvDir, "install"),
@@ -151,6 +163,7 @@ func FilediverScripts(filediverVersion string) *Extension {
 					"UV_PYTHON_INSTALL_DIR=" + filepath.Join(uvDir, "python_install"),
 					"UV_TOOL_BIN_DIR=" + filepath.Join(uvDir, "tools_bin"),
 					"UV_TOOL_DIR=" + filepath.Join(uvDir, "tools"),
+					"UV_NO_PROGRESS=1",
 					"NO_COLOR=1",
 					"VIRTUAL_ENV=" + filepath.Join(dir, ".venv"),
 				},
@@ -163,71 +176,174 @@ func FilediverScripts(filediverVersion string) *Extension {
 	}
 
 	ex.BaseInstallFunc = func(ctx util.ProgressContext, dir string) (*InstallResult, error) {
-		presentVer, err := ex.GetInstalledVersion(dir)
+		type releaseManifest struct {
+			ScriptsHash          string
+			ScriptResourcesHash  string
+			ScriptsPythonVersion string
+			ScriptsUvVersion     string
+		}
+
+		readManifest := func(path string) (m releaseManifest, err error) {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return releaseManifest{}, err
+			}
+			if err := json.Unmarshal(b, &m); err != nil {
+				return releaseManifest{}, err
+			}
+			return m, nil
+		}
+
+		if err := os.MkdirAll(dir, os.ModePerm); err != nil {
+			return nil, err
+		}
+
+		ctx.PushTask("updating release manifest")
+		manifestPath := filepath.Join(dir, releaseManifestInfo.Filename)
+		if err := fileutil.Download(ctx, manifestPath+".new", releaseManifestInfo.DownloadUrl, 0666, true); err != nil {
+			return nil, err
+		}
+		ctx.PopTask()
+
+		oldManifest, err := readManifest(manifestPath)
+		if err != nil && !errors.Is(err, os.ErrNotExist) { // if not exist, just take the zero value
+			return nil, err
+		}
+		newManifest, err := readManifest(manifestPath + ".new")
 		if err != nil {
 			return nil, err
 		}
 
-		var presentUvVer, presentScriptsVer string
-		if presentVer != "" {
-			m := reScriptsCombinedVersion.FindStringSubmatch(presentVer)
-			if m == nil {
-				return nil, fmt.Errorf("invalid scripts version: expected \"vX.X.X (uv X.X.X)\", but got %q", presentVer)
-			}
-			presentUvVer = m[1]
-			presentScriptsVer = m[2]
-		}
+		reinstallUv := newManifest.ScriptsUvVersion != oldManifest.ScriptsUvVersion
+		setupVenv := reinstallUv || newManifest.ScriptsPythonVersion != oldManifest.ScriptsPythonVersion
+		reinstallResources := newManifest.ScriptResourcesHash != oldManifest.ScriptResourcesHash
+		reinstallScripts := newManifest.ScriptsHash != oldManifest.ScriptsHash
+		reinstallRequirements := setupVenv || reinstallScripts
 
-		if uvInfo.ResolvedVersion != presentUvVer {
+		if reinstallUv {
+			uvInfo, err := uvAsset.FetchInfo(newManifest.ScriptsUvVersion)
+			if err != nil {
+				return nil, err
+			}
 			ctx.PushTask("installing uv")
 			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, uvInfo.Filename), uvInfo.DownloadUrl, true); err != nil {
 				return nil, err
 			}
 			ctx.PopTask()
-			ctx.SetProgress(-1, "")
-			ctx.PushTask("setting up uv environment")
-			runner := exec.NewRunner()
-			if err := addUvCmdToRunner(runner, dir, "uv", nil); err != nil {
+		}
+		runner := exec.NewRunner()
+		if err := addUvCmdToRunner(runner, dir, "uv", nil); err != nil {
+			return nil, err
+		}
+		if setupVenv {
+			ctx.SetProgress(-1, "setting up virtual environment")
+			if _, err := runner.Run("uv",
+				[]string{
+					"venv", "--clear", "--python", newManifest.ScriptsPythonVersion,
+				},
+				exec.CmdOpts{}, exec.WrapCombinedOnExitErr); err != nil {
 				return nil, err
 			}
-			ctx.SetProgress(-1, "setting up virtual environment")
-			if _, err := runner.Run("uv", []string{"venv", "--clear"}, exec.CmdOpts{}, exec.WrapCombinedOnExitErr); err != nil {
+		}
+		if reinstallResources {
+			ctx.PushTask("installing filediver scripts resources")
+			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, scriptResourcesInfo.Filename), scriptResourcesInfo.DownloadUrl, false); err != nil {
 				return nil, err
 			}
 			ctx.PopTask()
 		}
-		if uvInfo.ResolvedVersion != presentScriptsVer {
+		if reinstallScripts {
 			ctx.PushTask("installing filediver scripts")
 			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, scriptsInfo.Filename), scriptsInfo.DownloadUrl, false); err != nil {
 				return nil, err
 			}
 			ctx.PopTask()
-
-			ctx.PushTask("installing filediver scripts resources")
-			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, scriptsResourcesInfo.Filename), scriptsResourcesInfo.DownloadUrl, false); err != nil {
-				return nil, err
-			}
-			ctx.PopTask()
-
-			ctx.PushTask("setting up uv environment")
-			runner := exec.NewRunner()
-			if err := addUvCmdToRunner(runner, dir, "uv", nil); err != nil {
-				return nil, err
-			}
-			ctx.SetProgress(-1, "setting up version")
-			if _, err := runner.Run("uv", []string{"python", "pin", "3.11.16"}, exec.CmdOpts{}, exec.WrapCombinedOnExitErr); err != nil {
-				return nil, err
-			}
-			ctx.SetProgress(-1, "installing requirements")
-			if _, err := runner.Run("uv", []string{"pip", "install", "-r", "scripts/requirements.txt"}, exec.CmdOpts{}, exec.WrapCombinedOnExitErr); err != nil {
+		}
+		if reinstallRequirements {
+			tracker := newUvProgressTracker(ctx)
+			ctx.PushTask("installing requirements")
+			if _, err := runner.Run("uv",
+				[]string{
+					"pip", "install",
+					"-r", "scripts/requirements.txt",
+				},
+				exec.CmdOpts{Stderr: tracker}, exec.WrapCombinedOnExitErr); err != nil {
 				return nil, err
 			}
 			ctx.PopTask()
 		}
+
+		// Commit new manifest once changes are made
+		if err := os.Rename(manifestPath+".new", manifestPath); err != nil {
+			return nil, err
+		}
+
 		return &InstallResult{}, nil
 	}
 	ex.BaseAddAddToRunner = func(runner *exec.Runner, dir string) error {
 		return addUvCmdToRunner(runner, dir, "hd2_accurate_blender_importer", []string{"run", "scripts/hd2_accurate_blender_importer.py"})
 	}
 	return ex
+}
+
+var reUvDownloading = regexp.MustCompile(`^Downloading ([\w-]+) \((.+)\)$`)
+var reUvDownloaded = regexp.MustCompile(`^ Downloaded ([\w-]+)$`)
+
+type uvProgressTracker struct {
+	ctx   util.ProgressContext
+	buf   bytes.Buffer
+	lines []string
+}
+
+func newUvProgressTracker(ctx util.ProgressContext) *uvProgressTracker {
+	return &uvProgressTracker{
+		ctx: ctx,
+	}
+}
+
+func (t *uvProgressTracker) update() {
+	type pkg struct {
+		name string
+		size string
+	}
+	var downloading []pkg
+	for _, line := range t.lines {
+		if m := reUvDownloading.FindStringSubmatch(line); m != nil {
+			downloading = append(downloading, pkg{m[1], m[2]})
+		}
+		if m := reUvDownloaded.FindStringSubmatch(line); m != nil {
+			downloading = slices.DeleteFunc(downloading, func(p pkg) bool {
+				return p.name == m[1]
+			})
+		}
+	}
+	if len(downloading) != 0 {
+		var b strings.Builder
+		b.WriteString("uv: downloading ")
+		for i, p := range downloading {
+			if i != 0 {
+				b.WriteString(", ")
+			}
+			fmt.Fprintf(&b, "%s (%s)", p.name, p.size)
+		}
+		t.ctx.SetProgress(-1, b.String())
+	} else {
+		t.ctx.SetProgress(-1, "uv: installing packages")
+	}
+}
+
+func (t *uvProgressTracker) Write(p []byte) (int, error) {
+	for _, b := range p {
+		if b == '\n' {
+			if t.buf.Len() > 0 {
+				line := strings.TrimSuffix(t.buf.String(), "\r")
+				t.lines = append(t.lines, line)
+				t.update()
+			}
+			t.buf.Reset()
+		} else {
+			t.buf.WriteByte(b)
+		}
+	}
+	return len(p), nil
 }
