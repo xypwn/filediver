@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
 	os_exec "os/exec"
 
 	"github.com/qmuntal/gltf"
@@ -28,27 +27,25 @@ func (e *ScriptExitError) FullError() string {
 // May return a [ScriptExitError], which indicates that the script itself
 // failed to execute, along with stdout and stderr for tracing.
 func ExportBlend(ctx context.Context, doc *gltf.Document, outPath string, runner *exec.Runner) (err error) {
-	read, write, err := os.Pipe()
-	if err != nil {
-		return err
-	}
 	var blendExporter string = "hd2_accurate_blender_importer"
 	if !runner.Has(blendExporter) {
 		return fmt.Errorf("cannot export as .blend: \"%v\" missing", blendExporter)
 	}
-	enc := gltf.NewEncoder(write)
 	var stdout, stderr bytes.Buffer
 	cmd := runner.CommandContext(ctx, blendExporter, []string{"-", outPath}, exec.CmdOpts{
-		Stdin:  read,
 		Stdout: &stdout,
 		Stderr: &stderr,
 	})
+	write, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	defer func() {
-		err = cmd.Wait()
-		if exiterr, ok := err.(*os_exec.ExitError); ok {
+		cmdErr := cmd.Wait()
+		if exiterr, ok := cmdErr.(*os_exec.ExitError); ok { // ExitError takes precedent over gltf encoder error
 			if exiterr.ExitCode() == 0xC0000005 {
 				err = nil
 			} else {
@@ -60,9 +57,9 @@ func ExportBlend(ctx context.Context, doc *gltf.Document, outPath string, runner
 			}
 		}
 	}()
-	if err := enc.Encode(doc); err != nil {
+
+	if err := gltf.NewEncoder(write).Encode(doc); err != nil {
 		return err
 	}
-
 	return
 }
