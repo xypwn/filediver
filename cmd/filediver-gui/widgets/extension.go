@@ -34,7 +34,6 @@ func NewExtension(ctx context.Context, extensionsDir string, ext *extensions.Ext
 		ctx: ctx,
 		ext: ext,
 		dir: filepath.Join(extensionsDir, ext.Subdir),
-		err: ext.Err,
 	}
 }
 

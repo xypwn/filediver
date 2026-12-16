@@ -18,7 +18,7 @@ import (
 	"github.com/xypwn/filediver/util"
 )
 
-func FFmpeg() *Extension {
+func FFmpeg() (*Extension, error) {
 	ex := &Extension{
 		Name:       "ffmpeg",
 		PrettyName: "FFmpeg",
@@ -33,8 +33,7 @@ func FFmpeg() *Extension {
 	}
 	ffmpegVersion := "v0.0.4"
 	if runtime.GOARCH != "amd64" {
-		ex.Err = fmt.Errorf("unsupported CPU architecture: %v", runtime.GOARCH)
-		return ex
+		return nil, fmt.Errorf("unsupported CPU architecture: %v", runtime.GOARCH)
 	}
 	switch runtime.GOOS {
 	case "windows":
@@ -42,14 +41,9 @@ func FFmpeg() *Extension {
 	case "linux":
 		ghAsset.Filename = "ffmpeg-bink2-linux.tar.gz"
 	default:
-		ex.Err = fmt.Errorf("unsupported operating system: %v", runtime.GOOS)
-		return ex
+		return nil, fmt.Errorf("unsupported operating system: %v", runtime.GOOS)
 	}
-	ghInfo, err := ghAsset.FetchInfo(ffmpegVersion)
-	if err != nil {
-		ex.Err = err
-		return ex
-	}
+	ghInfo := ghAsset.GetInfo(ffmpegVersion)
 
 	ex.WantVersion = ghInfo.ResolvedVersion
 
@@ -78,10 +72,10 @@ func FFmpeg() *Extension {
 		}
 		return nil
 	}
-	return ex
+	return ex, nil
 }
 
-func FilediverScripts(filediverVersion string) *Extension {
+func FilediverScripts(filediverVersion string) (*Extension, error) {
 	ex := &Extension{
 		Name:       "filediver-scripts",
 		PrettyName: "Filediver Scripts",
@@ -92,50 +86,30 @@ func FilediverScripts(filediverVersion string) *Extension {
 	var scriptResourcesInfo github.ReleaseAssetInfo
 	var releaseManifestInfo github.ReleaseAssetInfo
 	if filediverVersion != "" {
-		var err error
-		scriptsInfo, err = (github.ReleaseAsset{
-			Repository: github.Repository{
-				User: "xypwn",
-				Repo: "filediver",
-			},
-			Filename: "filediver-scripts.tar.xz",
-		}).FetchInfo(filediverVersion)
-		if err != nil {
-			ex.Err = err
-			return ex
+		repo := github.Repository{
+			User: "xypwn",
+			Repo: "filediver",
 		}
-		scriptResourcesInfo, err = (github.ReleaseAsset{
-			Repository: github.Repository{
-				User: "xypwn",
-				Repo: "filediver",
-			},
-			Filename: "filediver-scripts-resources.tar.xz",
-		}).FetchInfo(filediverVersion)
-		if err != nil {
-			ex.Err = err
-			return ex
-		}
-		releaseManifestInfo, err = (github.ReleaseAsset{
-			Repository: github.Repository{
-				User: "xypwn",
-				Repo: "filediver",
-			},
-			Filename: "release-manifest.json",
-		}).FetchInfo(filediverVersion)
-		if err != nil {
-			ex.Err = err
-			return ex
-		}
+		scriptsInfo = (github.ReleaseAsset{
+			Repository: repo,
+			Filename:   "filediver-scripts.tar.xz",
+		}).GetInfo(filediverVersion)
+		scriptResourcesInfo = (github.ReleaseAsset{
+			Repository: repo,
+			Filename:   "filediver-scripts-resources.tar.xz",
+		}).GetInfo(filediverVersion)
+		releaseManifestInfo = (github.ReleaseAsset{
+			Repository: repo,
+			Filename:   "release-manifest.json",
+		}).GetInfo(filediverVersion)
 	}
 
 	uvAsset := github.ReleaseAsset{}
 	if runtime.GOARCH != "amd64" {
-		ex.Err = fmt.Errorf("unsupported CPU architecture: %v", runtime.GOARCH)
-		return ex
+		return nil, fmt.Errorf("unsupported CPU architecture: %v", runtime.GOARCH)
 	}
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
-		ex.Err = fmt.Errorf("unsupported operating system: %v", runtime.GOOS)
-		return ex
+		return nil, fmt.Errorf("unsupported operating system: %v", runtime.GOOS)
 	}
 	uvAsset.User = "astral-sh"
 	uvAsset.Repo = "uv"
@@ -221,10 +195,7 @@ func FilediverScripts(filediverVersion string) *Extension {
 		reinstallRequirements := setupVenv || reinstallScripts
 
 		if reinstallUv {
-			uvInfo, err := uvAsset.FetchInfo(newManifest.ScriptsUvVersion)
-			if err != nil {
-				return nil, err
-			}
+			uvInfo := uvAsset.GetInfo(newManifest.ScriptsUvVersion)
 			ctx.PushTask("installing uv")
 			if err := downloadAndInstallArchive(ctx, dir, filepath.Join(dir, uvInfo.Filename), uvInfo.DownloadUrl, true); err != nil {
 				return nil, err
@@ -283,7 +254,7 @@ func FilediverScripts(filediverVersion string) *Extension {
 	ex.BaseAddAddToRunner = func(runner *exec.Runner, dir string) error {
 		return addUvCmdToRunner(runner, dir, "hd2_accurate_blender_importer", []string{"run", "scripts/hd2_accurate_blender_importer.py"})
 	}
-	return ex
+	return ex, nil
 }
 
 var reUvDownloading = regexp.MustCompile(`^Downloading ([\w-]+) \((.+)\)$`)

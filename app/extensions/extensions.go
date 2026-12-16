@@ -21,7 +21,6 @@ type Extension struct {
 	PrettyName  string
 	Subdir      string
 	WantVersion string
-	Err         error
 
 	// ===================================================== //
 	// Base functions. DO NOT CALL THESE AS AN API CONSUMER. //

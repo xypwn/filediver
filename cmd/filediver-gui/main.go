@@ -137,7 +137,7 @@ func selfUpdateTask(ctx util.ProgressContext, url, oldExeInfoPath string) (resEx
 
 type extension struct {
 	*extensions.Extension
-	widget             widgets.Extension
+	widget             *widgets.Extension
 	description        string
 	initiallyInstalled bool
 }
@@ -288,17 +288,22 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 	}
 
 	// Init extension info
-	for _, ext := range []*extensions.Extension{
-		extensions.FFmpeg(),
-		extensions.FilediverScripts(version),
-	} {
-		if ext.Err != nil {
-			a.showErrorPopup(ext.Err)
-			continue
+	var exts []*extensions.Extension
+	{
+		extFfmpeg, err := extensions.FFmpeg()
+		if err != nil {
+			return err
 		}
+		extScripts, err := extensions.FilediverScripts(version)
+		if err != nil {
+			return err
+		}
+		exts = append(exts, extFfmpeg, extScripts)
+	}
+	for _, ext := range exts {
 		a.extensions[ext.Name] = &extension{
 			Extension: ext,
-			widget:    *widgets.NewExtension(a.ctx, a.extensionsDir, ext),
+			widget:    widgets.NewExtension(a.ctx, a.extensionsDir, ext),
 		}
 	}
 	a.extensions["ffmpeg"].description = `- Preview video
@@ -1771,7 +1776,7 @@ func getNewestVersion() (newVersion, downloadURL string, err error) {
 	} else {
 		asset.Filename = "filediver-gui-linux"
 	}
-	info, err := asset.FetchInfo("")
+	info, err := asset.GetLatestInfo()
 	if err != nil {
 		return "", "", err
 	}
