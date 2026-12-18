@@ -62,7 +62,7 @@ func (w *Writer) WriteBits(b uint64, nb uint8) (n int, err error) {
 			return int(i), err
 		}
 	}
-	return n, nil
+	return int(nb), nil
 }
 
 // Arg format is: value, nBits, value, nBits...
@@ -77,10 +77,10 @@ func (w *Writer) WriteBitsMany(args ...uint64) (n int, err error) {
 			panic("attempt to write more than 64 bits of uint64")
 		}
 		nw, err := w.WriteBits(args[2*i], uint8(nb))
+		n += nw
 		if err != nil {
 			return n, err
 		}
-		n += nw
 	}
 	return
 }
