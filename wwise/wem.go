@@ -102,15 +102,15 @@ func readWemHeader(r io.ReadSeeker) (*wemHeader, error) {
 			return nil, errors.New("RIFF type not \"WAVE\"")
 		}
 
-		if int64(riff.RiffSize+0x08) != fileSize {
-			return nil, fmt.Errorf("RIFF size (%v) does not match file size (%v)", riff.RiffSize+0x08, fileSize)
+		if int64(riff.RiffSize)+0x08 != fileSize {
+			return nil, fmt.Errorf("RIFF size (%v) does not match file size (%v)", int64(riff.RiffSize)+0x08, fileSize)
 		}
 	}
 
 	// Read chunks
 	var chunks wemChunks
 	{
-		sc := newChunkScanner(r, 0x0c, uint32(fileSize), endian)
+		sc := newChunkScanner(r, 0x0c, fileSize, endian)
 		for sc.Next() {
 			ck := sc.Chunk()
 			typeStr := string(ck.Type[:])
@@ -129,7 +129,7 @@ func readWemHeader(r io.ReadSeeker) (*wemHeader, error) {
 			case "XMA2":
 				return nil, errors.New("XMA2 chunk not supported")
 			}
-			if ck.Offset+ck.Size > uint32(fileSize) {
+			if int64(ck.Offset)+int64(ck.Size) > fileSize {
 				return nil, errors.New("broken .wem")
 			}
 		}

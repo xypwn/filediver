@@ -14,13 +14,13 @@ type chunk struct {
 type chunkScanner struct {
 	r      io.ReadSeeker
 	endian binary.ByteOrder
-	pos    uint32
-	end    uint32
+	pos    int64
+	end    int64
 	err    error
 	chunk  chunk
 }
 
-func newChunkScanner(r io.ReadSeeker, pos, end uint32, endian binary.ByteOrder) *chunkScanner {
+func newChunkScanner(r io.ReadSeeker, pos, end int64, endian binary.ByteOrder) *chunkScanner {
 	return &chunkScanner{
 		r:      r,
 		endian: endian,
@@ -33,7 +33,7 @@ func (c *chunkScanner) Next() bool {
 	if c.pos >= c.end {
 		return false
 	}
-	if _, err := c.r.Seek(int64(c.pos), io.SeekStart); err != nil {
+	if _, err := c.r.Seek(c.pos, io.SeekStart); err != nil {
 		c.err = err
 		return false
 	}
@@ -45,8 +45,8 @@ func (c *chunkScanner) Next() bool {
 		c.err = err
 		return false
 	}
-	c.chunk.Offset = c.pos + 0x08
-	c.pos += 0x08 + c.chunk.Size
+	c.chunk.Offset = uint32(c.pos + 0x08)
+	c.pos += 0x08 + int64(c.chunk.Size)
 	return true
 }
 
