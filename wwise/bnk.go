@@ -126,12 +126,15 @@ func openBnk(r io.ReadSeeker, bkhdKey *BkhdXorKey) (*Bnk, error) {
 		if hdr.Version <= 26 {
 			return nil, errors.New("unsupported version")
 		}
+		if 0x08+int64(hdr.HdrSize) > fileSize {
+			return nil, errors.New("broken .bnk")
+		}
 	}
 
 	// Read sections
 	var sections bnkSections
 	{
-		sc := newChunkScanner(r, 0x08+hdr.HdrSize, uint32(fileSize), binary.LittleEndian)
+		sc := newChunkScanner(r, 0x08+int64(hdr.HdrSize), fileSize, binary.LittleEndian)
 		for sc.Next() {
 			ck := sc.Chunk()
 			typeStr := string(ck.Type[:])
@@ -154,7 +157,7 @@ func openBnk(r io.ReadSeeker, bkhdKey *BkhdXorKey) (*Bnk, error) {
 			default:
 				return nil, fmt.Errorf("unsupported chunk type: \"%v\"", typeStr)
 			}
-			if ck.Offset+ck.Size > uint32(fileSize) {
+			if int64(ck.Offset)+int64(ck.Size) > fileSize {
 				return nil, errors.New("broken .bnk")
 			}
 		}
