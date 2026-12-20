@@ -533,6 +533,7 @@ func overrideLUTMaterial(mat *material.Material, armorInfo *datalib.UnitData, ca
 	cape_nac := stingray.Sum("cape_nac").Thin()
 	id_masks_array := stingray.Sum("id_masks_array").Thin()
 	decal_scalar_fields := stingray.Sum("decal_scalar_fields").Thin()
+	cape_scalar_fields := stingray.Sum("cape_scalar_fields").Thin()
 	base_data := stingray.Sum("base_data").Thin()
 	decal_sheet := stingray.Sum("decal_sheet").Thin()
 	if _, contains := mat.Textures[material_lut]; contains && armorInfo.MaterialLut.Value != 0 {
@@ -572,6 +573,9 @@ func overrideLUTMaterial(mat *material.Material, armorInfo *datalib.UnitData, ca
 	}
 	if _, contains := mat.Textures[decal_scalar_fields]; contains && armorInfo.DecalScalarFields.Value != 0 {
 		mat.Textures[decal_scalar_fields] = armorInfo.DecalScalarFields
+	}
+	if _, contains := mat.Textures[cape_scalar_fields]; contains && armorInfo.DecalScalarFields.Value != 0 {
+		mat.Textures[cape_scalar_fields] = armorInfo.DecalScalarFields
 	}
 }
 
