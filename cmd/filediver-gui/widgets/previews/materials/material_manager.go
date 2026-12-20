@@ -524,7 +524,7 @@ func (ml *MaterialManager) loadMaterialTextureAsync(slotHash stingray.ThinHash, 
 
 	if ml.textureCache.Contains(overrideID, target) {
 		// Already loaded, so we don't need to reload the data
-		fmt.Printf("texture data already cached for %v.texture\n", ml.lookupHash(overrideID.Name))
+		fmt.Printf("texture data already cached for %v.texture in slot %v\n", ml.lookupHash(overrideID.Name), slot)
 		return
 	}
 

@@ -357,6 +357,11 @@ func LoadArmorSetDefinitions(strings map[uint32]string, passives map[uint32]Hell
 					ToneVariations:    piece.ToneVariations,
 					CamoflagePieces:   camoPieces,
 				}
+				if kit.Type == KitCape {
+					armorSet.UnitMetadata[stingray.Sum("content/fac_helldivers/capes/medium_cape")] = unitData
+					armorSet.UnitMetadata[stingray.Sum("content/fac_helldivers/capes/shock_trooper_cape")] = unitData
+					continue
+				}
 				armorSet.UnitMetadata[piece.Path] = unitData
 			}
 		}

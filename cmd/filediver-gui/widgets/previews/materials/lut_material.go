@@ -1,8 +1,8 @@
 package materials
 
 import (
-	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/xypwn/filediver/stingray"
 	"github.com/xypwn/filediver/stingray/unit/material"
@@ -116,6 +116,8 @@ var capeTextureNames = []string{
 	"customization_camo_tiler_array",
 	"customization_material_detail_tiler_array",
 	"base_data",
+	"cape_gradient",
+	"cape_tear",
 	"material_lut",
 	"cape_lut",
 	"cape_scalar_fields",
@@ -128,6 +130,11 @@ var capeShaderSources = []string{
 	"shaders/cape_lut.frag",
 }
 
+var capeMaterials = []stingray.Hash{
+	stingray.Sum("content/art_shared/base_shaders/customization/helldiver_customization_cape"),
+	stingray.Sum("content/art_shared/base_shaders/customization/helldiver_customization_cape_static"),
+}
+
 type CapeLutMaterial struct {
 	*BaseMaterial
 }
@@ -136,14 +143,7 @@ func isCapeLutMaterial(mat *material.Material) bool {
 	if mat == nil {
 		return false
 	}
-	fmt.Println("checking for cape")
-	_, containsIdMasks := mat.Textures[stingray.Sum("id_masks_array").Thin()]
-	_, containsMaterialLut := mat.Textures[stingray.Sum("material_lut").Thin()]
-	_, containsCapeScalarFields := mat.Textures[stingray.Sum("cape_scalar_fields").Thin()]
-	if containsIdMasks && containsMaterialLut && containsCapeScalarFields {
-		fmt.Println("found cape")
-	}
-	return containsIdMasks && containsMaterialLut && containsCapeScalarFields
+	return slices.Contains(capeMaterials, mat.BaseMaterial)
 }
 
 func NewCapeLutMaterial(id stingray.FileID, name string, shown bool) *CapeLutMaterial {
@@ -176,7 +176,7 @@ func (ml *MaterialManager) updateCapeLutMaterial(material *CapeLutMaterial, mat 
 	materialDetailerHash := stingray.Sum("content/art_shared/textures/customization/material_library/detail_tilers/customization_detail_tiler_array")
 	mat.Textures[stingray.Sum(slot).Thin()] = materialDetailerHash
 
-	ml.setupMaterialCommon(lutTextureNames, material, mat)
+	ml.setupMaterialCommon(capeTextureNames, material, mat)
 
 	for _, block := range material.uniformBlocks {
 		if _, contains := block.uniformOffsets["seed"]; contains {
