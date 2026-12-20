@@ -179,6 +179,7 @@ const (
 	ItemPosition          MeshLayoutItemType = 0
 	ItemNormal            MeshLayoutItemType = 1
 	ItemTangent           MeshLayoutItemType = 2
+	ItemBitangent         MeshLayoutItemType = 3
 	ItemUVCoords          MeshLayoutItemType = 4
 	ItemColor             MeshLayoutItemType = 5
 	ItemBoneIdx           MeshLayoutItemType = 6
@@ -718,18 +719,44 @@ func loadMesh(gpuR io.ReadSeeker, unitInfo *Info, info MeshInfo, layout MeshLayo
 					mesh.Normals = append(mesh.Normals, normal)
 					mesh.Tangents = append(mesh.Tangents, tangent)
 					mesh.Bitangents = append(mesh.Bitangents, bitangent)
-				case 2:
-					if item.Format != FormatVec4F16 {
-						return Mesh{}, fmt.Errorf("expected type 2 item to have format [4]float16, but got: %v", item.Format)
+				case ItemTangent:
+					var tangent mgl32.Vec4
+					switch item.Format {
+					case FormatVec4F16:
+						var tmp [4]uint16
+						if err := binary.Read(gpuR, binary.LittleEndian, &tmp); err != nil {
+							return Mesh{}, err
+						}
+						for tanIdx := range tangent {
+							tangent[tanIdx] = float32(float16.Frombits(tmp[tanIdx]).Float32())
+						}
+					default:
+						return Mesh{}, fmt.Errorf("expected tangent item to have format [4]float16, but got: %v", item.Format)
 					}
-					//fmt.Println(item.Format)
-					// TODO
-				case 3:
-					if item.Format != FormatVec4F16 {
-						return Mesh{}, fmt.Errorf("expected type 3 item to have format [4]float16, but got: %v", item.Format)
+					if i < uint32(len(mesh.Tangents)) {
+						mesh.Tangents[i] = tangent
+					} else {
+						mesh.Tangents = append(mesh.Tangents, tangent)
 					}
-					//fmt.Println(item.Format)
-					// TODO
+				case ItemBitangent:
+					var bitangent mgl32.Vec3
+					switch item.Format {
+					case FormatVec4F16:
+						var tmp [4]uint16
+						if err := binary.Read(gpuR, binary.LittleEndian, &tmp); err != nil {
+							return Mesh{}, err
+						}
+						for biIdx := range bitangent {
+							bitangent[biIdx] = float32(float16.Frombits(tmp[biIdx]).Float32())
+						}
+					default:
+						return Mesh{}, fmt.Errorf("expected bitangent item to have format [4]float16, but got: %v", item.Format)
+					}
+					if i < uint32(len(mesh.Bitangents)) {
+						mesh.Bitangents[i] = bitangent
+					} else {
+						mesh.Bitangents = append(mesh.Bitangents, bitangent)
+					}
 				case ItemUVCoords:
 					var val [2]float32
 					switch item.Format {
