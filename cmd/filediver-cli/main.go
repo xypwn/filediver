@@ -20,6 +20,7 @@ import (
 	"strings"
 	"syscall"
 	"text/tabwriter"
+	"time"
 
 	//"github.com/davecgh/go-spew/spew"
 
@@ -31,6 +32,7 @@ import (
 
 	"github.com/xypwn/filediver/app"
 	"github.com/xypwn/filediver/app/appconfig"
+	"github.com/xypwn/filediver/app/extensions"
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/extractor/blend_helper"
 	"github.com/xypwn/filediver/extractor/single_glb_helper"
@@ -65,6 +67,7 @@ func main() {
 	)
 
 	// CLI options
+	var optUpdate *string
 	var optList *bool
 	var optListArchives *bool
 	var optListFormat *string
@@ -84,6 +87,10 @@ func main() {
 	cfg := appconfig.Config{}
 
 	if _, dontExit, err := cliHandleArgs(&cfg, func(argp *argparse.Parser) {
+		optUpdate = argp.String("u", "update", &argparse.Option{
+			Help:    `extensions: download/install all extensions, self: auto-update Filediver CLI, ffmpeg/scripts: install only selected extension`,
+			Choices: []any{"extensions", "self", "ffmpeg", "scripts"},
+		})
 		optList = argp.Flag("l", "list", &argparse.Option{
 			Help: "list files without extracting anything; format: known_name.known_type, name_hash.type_hash <- archives...",
 		})
@@ -177,7 +184,7 @@ Options:`)
 		}
 		tabw.Flush()
 		os.Exit(0)
-	} else if *optInclGlob == "" && *optInclArchives == "" && *optInclTriads == "" && *optMetadataFilter == "" {
+	} else if *optInclGlob == "" && *optInclArchives == "" && *optInclTriads == "" && *optMetadataFilter == "" && *optUpdate == "" {
 		fmt.Println("\nExpected some specifier of which files to extract/list/search (--include, --archives or --filter-metadata).\nIf you wish to select all files, just pass -i \"*\".\nSee --help for help page")
 		os.Exit(1)
 	}
@@ -201,8 +208,6 @@ Options:`)
 		defer pprof.StopCPUProfile()
 	}
 
-	prt.Infof("Filediver %s", PrettyVersion())
-
 	// TODO: Deduplicate this section with filediver-gui.
 	if version == "" || version == "v0.0.0" {
 		fmt.Println("== Development Version Detected ==")
@@ -212,31 +217,115 @@ Options:`)
 		}
 	}
 
+	prt.Infof("Filediver %s", PrettyVersion())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	go func() {
+		<-sigs
+		cancel()
+	}()
+
+	dataHome := filepath.Join(xdg.DataHome, "filediver")
+	prt.Infof("Data home: %q", dataHome)
+
+	extensionManager, err := extensions.NewManager(filepath.Join(dataHome, "extensions"), version)
+	if err != nil {
+		prt.Fatalf("initializing extension manager: %v", err)
+	}
+
+	if *optUpdate == "self" {
+		// !!!! TODO !!!!!!
+	} else if *optUpdate != "" {
+		var selExtensions []string
+		switch *optUpdate {
+		case "self":
+		case "extensions":
+			selExtensions = []string{"ffmpeg", "filediver-scripts"}
+		case "ffmpeg":
+			selExtensions = []string{"ffmpeg"}
+		case "scripts":
+			selExtensions = []string{"filediver-scripts"}
+		default:
+			panic("invalid update option")
+		}
+
+		prt.Infof("Updating extensions...")
+
+		var toUpdate []string
+		for _, name := range selExtensions {
+			ext := extensionManager.MustExtensionByName(name)
+			present, want := extensionManager.PresentVersions[name], ext.WantVersion
+			if present != want {
+				prt.Infof("%s: Needs update (%s -> %s)", ext.PrettyName, present, want)
+				toUpdate = append(toUpdate, name)
+			} else {
+				prt.Infof("%s: Already up to date", ext.PrettyName)
+			}
+		}
+		if len(toUpdate) == 0 {
+			os.Exit(0)
+		}
+
+		prt.Infof("Going to update the following extension(s): %s", strings.Join(toUpdate, ", "))
+
+		task, err := extensionManager.GoInstallTask(ctx, true, toUpdate...)
+		if err != nil {
+			prt.Fatalf("Initializing extension update: %v", err)
+		}
+		spinner := `|/-\`
+		tickIdx := 0
+		for range time.Tick(100 * time.Millisecond) {
+			st := task.Poll()
+			if st.Done {
+				prt.NoStatus()
+				if st.Err != nil && !errors.Is(st.Err, context.Canceled) {
+					prt.Errorf("installing extensions: %v", st.Err)
+				}
+				break
+			}
+			var b strings.Builder
+			b.WriteString(util.ProgressTaskStatusString(st.TaskName, st.Status))
+			if st.Progress != -1 {
+				fmt.Fprintf(&b, " (%.2f%%)", st.Progress*100)
+			}
+			prt.Statusf("%c %s", spinner[tickIdx%len(spinner)], b.String())
+			tickIdx++
+		}
+		prt.Infof("Successfully updated %d extension(s)", len(toUpdate))
+		os.Exit(0)
+	}
+
 	runner := exec.NewRunner()
-	if ok := runner.Add([]string{"ffmpeg", "-y", "-hide_banner", "-loglevel", "error"}, exec.AddOpts{}); !ok {
+	if err := extensionManager.AddInstalledExtensionsToRunner(runner); err != nil {
+		prt.Fatalf("Add extensions to runner: %v", err)
+	}
+	if value := os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND"); value != "" {
+		// Custom blender importer path (intended for dev only)
+		if args, err := shellwords.Parse(value); err == nil && len(args) >= 1 {
+			prt.Infof("Using custom blender importer command: %v", args)
+			runner.Add(args, exec.AddOpts{Name: "hd2_accurate_blender_importer"})
+		}
+	}
+
+	if extensionManager.PresentVersions["ffmpeg"] == "" {
 		if cfg.Video.Format != "bik" && cfg.Video.Format != "raw" {
 			cfg.Video.Format = "bik"
 		}
 		if cfg.Audio.Format != "wav" && cfg.Audio.Format != "raw" {
 			cfg.Video.Format = "wav"
 		}
-		prt.Warnf("FFmpeg not installed or found locally. Please install FFmpeg, or place ffmpeg.exe in the current folder to convert videos to MP4 and audio to a variety of formats. Without FFmpeg, videos will be saved as BIK and audio will be saved was WAV.")
+		prt.Warnf("FFmpeg not installed. Install with `--update ffmpeg` to convert videos to MP4 and audio to a variety of formats. Without FFmpeg, videos will be saved as bk2 (Bink2) and audio will be saved was WAV.")
 	}
-	blenderImporterCommand := []string{"scripts_dist/hd2_accurate_blender_importer/hd2_accurate_blender_importer"}
-	if value := os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND"); value != "" {
-		if args, err := shellwords.Parse(value); err == nil && len(args) >= 1 {
-			prt.Infof("Using blender importer command: %v", args)
-			blenderImporterCommand = args
-		}
-	}
-	if ok := runner.Add(blenderImporterCommand, exec.AddOpts{Name: "hd2_accurate_blender_importer"}); !ok {
+	if extensionManager.PresentVersions["filediver-scripts"] == "" {
 		if cfg.Model.Format == "blend" {
 			cfg.Model.Format = "glb"
 		}
 		if cfg.Material.Format == "blend" {
 			cfg.Material.Format = "glb"
 		}
-		prt.Warnf("Blender importer not found. Exporting directly to .blend is not available. Please download the scripts_dist archive and place its contents into the same folder as filediver (see https://github.com/xypwn/filediver?tab=readme-ov-file#helper-scripts-scripts_dist). Without blender importer, models will be saved as GLB.")
+		prt.Warnf("Blender importer (Filediver Scripts) not installed. Exporting directly to .blend is not available. Install with `--update scripts`. Without blender importer, models will be saved as GLB.")
 	}
 
 	var inclOnlyTypes []string
@@ -260,9 +349,6 @@ Options:`)
 			inclArchiveIDs = append(inclArchiveIDs, hash)
 		}
 	}
-
-	dataHome := filepath.Join(xdg.DataHome, "filediver")
-	prt.Infof("Filediver data home: %q", dataHome)
 
 	var gamedir string
 	if cfg.Gamedir == "<auto-detect>" {
@@ -295,15 +381,6 @@ Options:`)
 	if !(*optList || *optListArchives || *optListFormat != "" || *optThinHashListMode != "none" || *optThinToFind != "") {
 		prt.Infof("Output directory: \"%v\"", *optOutDir)
 	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
-	go func() {
-		<-sigs
-		cancel()
-	}()
 
 	a, err := app.OpenGameDir(ctx, gamedir, knownHashes, knownThinHashes, stingray_strings.LanguageFriendlyNameToHash[*optStringsLanguage], func(task string, curr, total int) {
 		suffix := "..."

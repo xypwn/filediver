@@ -9,18 +9,20 @@ import (
 	"path/filepath"
 
 	"github.com/xypwn/filediver/exec"
-	"github.com/xypwn/filediver/fileutil"
 	"github.com/xypwn/filediver/util"
 )
 
 type InstallResult struct {
 }
 
+// Extension spec/callbacks.
+//
+// This struct is read-only.
 type Extension struct {
 	Name        string
 	PrettyName  string
 	Subdir      string
-	WantVersion string
+	WantVersion string // versions must not start or end with whitespace
 
 	// ===================================================== //
 	// Base functions. DO NOT CALL THESE AS AN API CONSUMER. //
@@ -29,6 +31,9 @@ type Extension struct {
 	BaseAddToRunnerFunc func(runner *exec.Runner, dir string) error
 }
 
+// GetInstalledVersion checks the file system for the currently
+// installed version of the extension. Returns empty string
+// if extension not installed.
 func (ex *Extension) GetInstalledVersion(dir string) (string, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "fd_ext_version.txt"))
 	if err != nil {
@@ -73,27 +78,6 @@ func (ex *Extension) GetDiskUsage(dir string) (int64, error) {
 
 func (ex *Extension) AddToRunner(runner *exec.Runner, dir string) error {
 	return ex.BaseAddToRunnerFunc(runner, dir)
-}
-
-func downloadAndInstallArchive(ctx util.ProgressContext, outDir, tempArPath, url string, stripFirstDir bool) error {
-	ctx.SetProgress(-1, "preparing")
-	if err := os.MkdirAll(outDir, os.ModePerm); err != nil {
-		return err
-	}
-
-	if err := fileutil.Download(ctx, tempArPath, url, 0666, true); err != nil {
-		return err
-	}
-
-	if _, err := fileutil.Unarchive(ctx, tempArPath, outDir, stripFirstDir); err != nil {
-		return err
-	}
-
-	ctx.SetProgress(-1, "installing")
-	if err := os.Remove(tempArPath); err != nil {
-		return err
-	}
-	return nil
 }
 
 func diskUsage(path string) (int64, error) {

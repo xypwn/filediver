@@ -318,3 +318,24 @@ func (t *uvProgressTracker) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
+
+func downloadAndInstallArchive(ctx util.ProgressContext, outDir, tempArPath, url string, stripFirstDir bool) error {
+	ctx.SetProgress(-1, "preparing")
+	if err := os.MkdirAll(outDir, os.ModePerm); err != nil {
+		return err
+	}
+
+	if err := fileutil.Download(ctx, tempArPath, url, 0666, true); err != nil {
+		return err
+	}
+
+	if _, err := fileutil.Unarchive(ctx, tempArPath, outDir, stripFirstDir); err != nil {
+		return err
+	}
+
+	ctx.SetProgress(-1, "installing")
+	if err := os.Remove(tempArPath); err != nil {
+		return err
+	}
+	return nil
+}
