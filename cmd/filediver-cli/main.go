@@ -13,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"runtime/pprof"
 	"slices"
 	"sort"
@@ -33,9 +34,11 @@ import (
 	"github.com/xypwn/filediver/app"
 	"github.com/xypwn/filediver/app/appconfig"
 	"github.com/xypwn/filediver/app/extensions"
+	"github.com/xypwn/filediver/app/selfupdate"
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/extractor/blend_helper"
 	"github.com/xypwn/filediver/extractor/single_glb_helper"
+	"github.com/xypwn/filediver/github"
 	"github.com/xypwn/filediver/hashes"
 	"github.com/xypwn/filediver/stingray"
 	"github.com/xypwn/filediver/stingray/animation"
@@ -235,8 +238,47 @@ Options:`)
 		prt.Fatalf("initializing extension manager: %v", err)
 	}
 
+	if err := selfupdate.RemoveOldExecutable(ctx, filepath.Join(dataHome, "old_executable")); err != nil {
+		prt.Errorf("Deleting old executable: %w", err)
+	}
+
 	if *optUpdate == "self" {
-		// !!!! TODO !!!!!!
+		prt.Statusf("Fetching latest version")
+		var info github.ReleaseAssetInfo
+		{
+			var err error
+			asset := github.ReleaseAsset{
+				Repository: github.Repository{
+					User: "xypwn",
+					Repo: "filediver",
+				},
+			}
+			if runtime.GOOS == "windows" {
+				asset.Filename = "filediver-cli-windows.exe"
+			} else {
+				asset.Filename = "filediver-cli-linux"
+			}
+			info, err = asset.GetLatestInfo()
+			if err != nil {
+				prt.Fatalf("Getting latest version: %v", err)
+			}
+		}
+		prt.NoStatus()
+
+		if info.ResolvedVersion == version {
+			prt.Infof("Filediver CLI up to date (%s)", version)
+			os.Exit(0)
+		}
+
+		prt.Infof("Updating Filediver CLI to %s", info.ResolvedVersion)
+		task := util.GoTask(ctx, func(ctx util.ProgressContext) (string, error) {
+			return selfupdate.DownloadAndReplaceExecutable(ctx, info.DownloadUrl, filepath.Join(dataHome, "old_executable"))
+		})
+		if _, err := waitForTaskWithStatus(ctx, prt, task); err != nil && !errors.Is(err, context.Canceled) {
+			prt.Fatalf("Updating Filediver CLI: %v", err)
+		}
+		prt.Infof("Successfully updated Filediver CLI")
+		os.Exit(0)
 	} else if *optUpdate != "" {
 		var selExtensions []string
 		switch *optUpdate {
@@ -278,24 +320,8 @@ Options:`)
 		if err != nil {
 			prt.Fatalf("Initializing extension update: %v", err)
 		}
-		spinner := `|/-\`
-		tickIdx := 0
-		for range time.Tick(100 * time.Millisecond) {
-			st := task.Poll()
-			if st.Done {
-				prt.NoStatus()
-				if st.Err != nil && !errors.Is(st.Err, context.Canceled) {
-					prt.Errorf("installing extensions: %v", st.Err)
-				}
-				break
-			}
-			var b strings.Builder
-			b.WriteString(util.ProgressTaskStatusString(st.TaskName, st.Status))
-			if st.Progress != -1 {
-				fmt.Fprintf(&b, " (%.2f%%)", st.Progress*100)
-			}
-			prt.Statusf("%c %s", spinner[tickIdx%len(spinner)], b.String())
-			tickIdx++
+		if _, err := waitForTaskWithStatus(ctx, prt, task); err != nil && !errors.Is(err, context.Canceled) {
+			prt.Fatalf("Installing extensions: %v", err)
 		}
 		prt.Infof("Successfully updated %d extension(s)", len(toUpdate))
 		os.Exit(0)
@@ -1415,4 +1441,31 @@ func handleLevelThinHashes(prt app.Printer, a *app.App, id stingray.FileID, optT
 		}
 	}
 	return fileCount
+}
+
+func waitForTaskWithStatus[R any](ctx context.Context, prt app.Printer, task *util.Task[R]) (res R, err error) {
+	spinner := `|/-\`
+	tickIdx := 0
+	for {
+		select {
+		case <-time.After(100 * time.Millisecond):
+		case <-ctx.Done():
+			return res, ctx.Err()
+		}
+
+		st := task.Poll()
+		if st.Done {
+			prt.NoStatus()
+			return st.Res, st.Err
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "%c %s",
+			spinner[tickIdx%len(spinner)],
+			util.ProgressTaskStatusString(st.TaskName, st.Status))
+		if st.Progress != -1 {
+			fmt.Fprintf(&b, " (%.2f%%)", st.Progress*100)
+		}
+		prt.Statusf("%s", b.String())
+		tickIdx++
+	}
 }

@@ -3,13 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
-	crand "crypto/rand"
 	_ "embed"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
-	"io/fs"
 	"maps"
 	"math"
 	"net/http"
@@ -20,7 +17,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	"github.com/adrg/xdg"
@@ -30,6 +26,7 @@ import (
 	"github.com/skratchdot/open-golang/open"
 	"github.com/xypwn/filediver/app/appconfig"
 	"github.com/xypwn/filediver/app/extensions"
+	"github.com/xypwn/filediver/app/selfupdate"
 	"github.com/xypwn/filediver/appicons"
 	fnt "github.com/xypwn/filediver/cmd/filediver-gui/fonts"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imgui_wrapper"
@@ -39,7 +36,6 @@ import (
 	preview_common "github.com/xypwn/filediver/cmd/filediver-gui/widgets/previews/common"
 	"github.com/xypwn/filediver/config"
 	"github.com/xypwn/filediver/exec"
-	"github.com/xypwn/filediver/fileutil"
 	"github.com/xypwn/filediver/github"
 	"github.com/xypwn/filediver/stingray"
 	"github.com/xypwn/filediver/stingray/entity"
@@ -102,37 +98,6 @@ func checkForUpdatesTask(ctx util.ProgressContext, foreground bool) (checkForUpd
 		downloadUrl: url,
 		foreground:  foreground,
 	}, err
-}
-
-func selfUpdateTask(ctx util.ProgressContext, url, oldExeInfoPath string) (resExe string, err error) {
-	exePath, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	exePath, err = filepath.EvalSymlinks(exePath)
-	if err != nil {
-		return "", err
-	}
-	tempPath := exePath + "." + randomHexString(8)
-	oldPath := filepath.Join(filepath.Dir(tempPath), "."+filepath.Base(tempPath)+".old")
-
-	if err := fileutil.Download(ctx, tempPath, url, 0777, true); err != nil {
-		return "", err
-	}
-
-	if err := os.Rename(exePath, oldPath); err != nil {
-		return "", err
-	}
-	if err := os.Rename(tempPath, exePath); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(oldExeInfoPath, []byte(oldPath), 0666); err != nil {
-		return "", err
-	}
-	if err := hideFile(oldPath); err != nil {
-		return "", err
-	}
-	return exePath, nil
 }
 
 type extension struct {
@@ -312,29 +277,7 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 	a.extensions["filediver-scripts"].description = `- Export models (units/geometry_groups/prefabs/levels) and materials to .blend (Blender)`
 
 	// Delete old executable
-	if err := func() error {
-		oldExePtrPath := filepath.Join(a.homeDir, "old_executable")
-		if oldExe, err := os.ReadFile(oldExePtrPath); err == nil {
-			var err error
-			for range 5 {
-				err = os.Remove(string(oldExe))
-				if err == nil || errors.Is(err, os.ErrNotExist) {
-					err = nil
-					break
-				}
-				time.Sleep(500 * time.Millisecond)
-			}
-			if err != nil {
-				return err
-			}
-			if err := os.Remove(oldExePtrPath); err != nil {
-				return err
-			}
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
-	}(); err != nil {
+	if err := selfupdate.RemoveOldExecutable(a.ctx, filepath.Join(a.homeDir, "old_executable")); err != nil {
 		a.showErrorPopup(err)
 	}
 
@@ -1381,7 +1324,7 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 		if imgui.ButtonV("Self-Restart Now", imutils.SVec2(150, 0)) {
 			if autoUpdateSt := a.selfUpdateEx.SoftPoll(); autoUpdateSt.Done {
 				newExePath := autoUpdateSt.Res
-				if err := execDetached(newExePath); err == nil {
+				if err := selfupdate.ExecDetached(newExePath); err == nil {
 					state.WindowShouldClose = true
 				} else {
 					a.showErrorPopup(err)
@@ -1418,7 +1361,7 @@ func (a *guiApp) drawCheckForUpdatesPopup(state *imgui_wrapper.State) {
 					}
 					if imgui.ButtonV(fnt.I.Download+" Self-Update", imutils.SVec2(250, 0)) {
 						a.selfUpdateEx = util.GoTask(a.ctx, func(ctx util.ProgressContext) (string, error) {
-							return selfUpdateTask(ctx, checkUpdatesSt.Res.downloadUrl, filepath.Join(a.homeDir, "old_executable"))
+							return selfupdate.DownloadAndReplaceExecutable(ctx, checkUpdatesSt.Res.downloadUrl, filepath.Join(a.homeDir, "old_executable"))
 						})
 					}
 				} else {
@@ -1781,12 +1724,6 @@ func getNewestVersion() (newVersion, downloadURL string, err error) {
 		return "", "", err
 	}
 	return info.ResolvedVersion, info.DownloadUrl, nil
-}
-
-func randomHexString(nBytes int) string {
-	b := make([]byte, nBytes)
-	crand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 func main() {

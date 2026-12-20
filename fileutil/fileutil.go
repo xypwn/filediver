@@ -143,3 +143,8 @@ func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstD
 	}
 	return extractedFileNames, nil
 }
+
+func PrefixSuffixBase(name, prefix, suffix string) string {
+	d, f := filepath.Split(name)
+	return d + prefix + f + suffix
+}
