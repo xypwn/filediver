@@ -27,7 +27,7 @@ jobs:
         mkdir filediver-cli
         cp README.md LICENSE filediver-cli/
     - name: Build CLI executable
-      run: go build -o filediver-cli/filediver ./cmd/filediver-cli
+      run: go build -ldflags="-s -w -X main.version=${{github.ref_name}}" -o filediver-cli/filediver ./cmd/filediver-cli
     - name: Create CLI archive
       run: zip -r filediver-cli-linux.zip filediver-cli/
     - name: Upload release files
@@ -57,7 +57,7 @@ jobs:
         mkdir filediver-cli
         cp README.md LICENSE filediver-cli/
     - name: Build CLI executable
-      run: go build -o filediver-cli/filediver.exe ./cmd/filediver-cli
+      run: go build -ldflags="-s -w -X main.version=${{github.ref_name}} -extldflags=-static" -o filediver-cli/filediver.exe ./cmd/filediver-cli
     - name: Download FFmpeg binary
       shell: bash
       run: |
