@@ -258,7 +258,11 @@ Options:`)
 			ext := extensionManager.MustExtensionByName(name)
 			present, want := extensionManager.PresentVersions[name], ext.WantVersion
 			if present != want {
-				prt.Infof("%s: Needs update (%s -> %s)", ext.PrettyName, present, want)
+				if present == "" {
+					prt.Infof("%s: Not installed (want %s)", ext.PrettyName, want)
+				} else {
+					prt.Infof("%s: Needs update (%s -> %s)", ext.PrettyName, present, want)
+				}
 				toUpdate = append(toUpdate, name)
 			} else {
 				prt.Infof("%s: Already up to date", ext.PrettyName)
