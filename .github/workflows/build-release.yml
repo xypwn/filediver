@@ -22,21 +22,15 @@ jobs:
       run: sudo apt-get update && sudo apt-get install -y libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libglx-dev libgl1-mesa-dev libxxf86vm-dev libasound2-dev
     - name: Build GUI executable
       run: go build -ldflags="-s -w -X main.version=${{github.ref_name}}" -o filediver-gui/filediver-gui-linux ./cmd/filediver-gui
-    - name: Prepare CLI archive directory
-      run: |
-        mkdir filediver-cli
-        cp README.md LICENSE filediver-cli/
     - name: Build CLI executable
-      run: go build -ldflags="-s -w -X main.version=${{github.ref_name}}" -o filediver-cli/filediver ./cmd/filediver-cli
-    - name: Create CLI archive
-      run: zip -r filediver-cli-linux.zip filediver-cli/
+      run: go build -ldflags="-s -w -X main.version=${{github.ref_name}}" -o filediver-cli/filediver-cli-linux ./cmd/filediver-cli
     - name: Upload release files
       uses: softprops/action-gh-release@v3
       if: startsWith(github.ref, 'refs/tags/')
       with:
         files: |
           filediver-gui/filediver-gui-linux
-          filediver-cli-linux.zip
+          filediver-cli/filediver-cli-linux
 
   release-windows:
     name: Release Windows Binaries
@@ -51,27 +45,15 @@ jobs:
         cache-dependency-path: go.sum
     - name: Build GUI executable
       run: go build -ldflags="-s -w -X main.version=${{github.ref_name}} -H=windowsgui -extldflags=-static" -o filediver-gui/filediver-gui-windows.exe ./cmd/filediver-gui
-    - name: Prepare CLI archive directory
-      shell: bash
-      run: |
-        mkdir filediver-cli
-        cp README.md LICENSE filediver-cli/
     - name: Build CLI executable
-      run: go build -ldflags="-s -w -X main.version=${{github.ref_name}} -extldflags=-static" -o filediver-cli/filediver.exe ./cmd/filediver-cli
-    - name: Download FFmpeg binary
-      shell: bash
-      run: |
-        curl -L -o ffmpeg-6.1.1-essentials_build.zip https://github.com/GyanD/codexffmpeg/releases/download/6.1.1/ffmpeg-6.1.1-essentials_build.zip
-        7z e ffmpeg-6.1.1-essentials_build.zip ffmpeg-6.1.1-essentials_build/bin/ffmpeg.exe -ofilediver-cli/
-    - name: Create CLI archive
-      run: 7z a filediver-cli-windows.zip filediver-cli/*
+      run: go build -ldflags="-s -w -X main.version=${{github.ref_name}} -extldflags=-static" -o filediver-cli/filediver-cli-windows.exe ./cmd/filediver-cli
     - name: Upload release files
       uses: softprops/action-gh-release@v3
       if: startsWith(github.ref, 'refs/tags/')
       with:
         files: |
           filediver-gui/filediver-gui-windows.exe
-          filediver-cli-windows.zip
+          filediver-cli/filediver-cli-windows.exe
 
   release-scripts-and-manifest:
     name: Release Helper Scripts and Manifest

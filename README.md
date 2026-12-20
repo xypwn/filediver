@@ -18,21 +18,15 @@ An unofficial Helldivers 2 game asset extractor.
 - [Download GUI Windows (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/filediver-gui-windows.exe)
 - [Download GUI Linux (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/filediver-gui-linux)
 
-**Simply download and run. It's highly recommended to install all extensions when prompted.**
+**Simply download and run[^1]. It's highly recommended to install all extensions when prompted.**
 
 ### Filediver CLI (command-line interface)
-- [Download CLI Windows (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/filediver-cli-windows.zip)
-- [Download CLI Linux (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/filediver-cli-linux.zip)
+- [Download CLI Windows (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/filediver-cli-windows.exe)
+- [Download CLI Linux (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/filediver-cli-linux)
 
-**Extract the archive. This will create a folder named `filediver`, where everything relevant is located.**
+**Simply download and run[^1]. It's highly recommended to install all extensions by running with `--update extensions`.**
 
-The program is called "filediver.exe" (or just "filediver" on Linux). See [usage](#usage).
-
-### Helper scripts (scripts_dist)
-- [Windows (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/scripts-dist-windows.zip)
-- [Linux (64-bit)](https://github.com/xypwn/filediver/releases/latest/download/scripts-dist-linux.tar.xz)
-
-**CLI Only: Extract the helper scripts achive into the `filediver` folder (the same folder containing the executable, e.g. `filediver.exe`).**
+[^1]: Linux users need to `chmod +x filediver-*-linux` before running
 
 ## Export features
 - Video to bink/mp4
