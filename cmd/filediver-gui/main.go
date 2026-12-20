@@ -1631,22 +1631,20 @@ func (a *guiApp) drawPreferencesPopup(state *imgui_wrapper.State) {
 		imgui.SetItemTooltip(fnt.I.Info + ` The preview player isn't very well optimized, so higher
 resolutions may cause low frame rates and poor responsiveness.`)
 		imgui.Checkbox("Check for updates on start", &a.preferences.AutoCheckForUpdates)
-		if runtime.GOOS == "windows" {
-			// TODO(darwin): Add ffmpeg Linux builds so this can also be enabled on Linux
-			imgui.SetItemTooltip(fnt.I.Info + " The patched FFmpeg version's bink2 video support has bugs and produces video artifacts.")
-			mp4ExportCheckboxEnabled := a.preferences.AllowVideoMP4Export
-			if imgui.Checkbox("Allow video export as MP4 "+fnt.I.Warning, &mp4ExportCheckboxEnabled) {
-				if mp4ExportCheckboxEnabled {
-					a.popupManager.Open["Allow video export as MP4"] = true
-				} else {
-					a.preferences.AllowVideoMP4Export = false
-				}
+
+		imgui.SetItemTooltip(fnt.I.Info + " The patched FFmpeg version's bink2 video support has bugs and produces video artifacts.")
+		mp4ExportCheckboxEnabled := a.preferences.AllowVideoMP4Export
+		if imgui.Checkbox("Allow video export as MP4 "+fnt.I.Warning, &mp4ExportCheckboxEnabled) {
+			if mp4ExportCheckboxEnabled {
+				a.popupManager.Open["Allow video export as MP4"] = true
+			} else {
+				a.preferences.AllowVideoMP4Export = false
 			}
-			if imgui.IsItemClickedV(imgui.MouseButtonRight) {
-				a.popupManager.Open["MP4 video export info"] = true
-			}
-			imgui.SetItemTooltip(fnt.I.Warning + " FFmpeg produces video artifacts (right-click for more info)")
 		}
+		if imgui.IsItemClickedV(imgui.MouseButtonRight) {
+			a.popupManager.Open["MP4 video export info"] = true
+		}
+		imgui.SetItemTooltip(fnt.I.Warning + " FFmpeg produces video artifacts (right-click for more info)")
 
 		imgui.BeginDisabledV(a.preferences == a.defaultPreferences)
 		if imgui.ButtonV(fnt.I.Undo+" Reset all preferences", imgui.NewVec2(imgui.ContentRegionAvail().X, 0)) {
