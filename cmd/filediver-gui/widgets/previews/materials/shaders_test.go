@@ -244,6 +244,19 @@ func TestLut(t *testing.T) {
 	}
 }
 
+func TestCape(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, capeShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create cape lut sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate cape lut %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
 func TestRock(t *testing.T) {
 	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, rockShaderSources...)
 	if err != nil {

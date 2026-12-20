@@ -713,6 +713,17 @@ func (ml *MaterialManager) LoadMaterial(id stingray.FileID, name string, shown b
 		return toReturn
 	}
 
+	if isCapeLutMaterial(mat) {
+		toReturn, ok := existing.(*CapeLutMaterial)
+		if existing == nil || !ok {
+			toReturn = NewCapeLutMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateCapeLutMaterial(toReturn, mat)
+		return toReturn
+	}
+
 	if isBugsMaterial(mat) {
 		toReturn, ok := existing.(*BugsMaterial)
 		if existing == nil || !ok {
