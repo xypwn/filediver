@@ -50,7 +50,7 @@ layout(shared, binding = 1) uniform CapeSettingsBlock {
     float tear_amount;
     uint debug;
     uint cape_lut_idx;
-    vec2 adjust_decal_uvs;
+    uint material_lut_idx;
 };
 
 vec3 rowColors[8] = {
@@ -99,9 +99,7 @@ float cape_distance(float signed_distance, vec4 cape_sample) {
     inout float detail_specular,
     inout vec3 normal_modified
  */
-void cape_decals(vec4 control_0, vec4 control_1, vec4 control_2, float detail_roughness, float detail_intensity, inout float combined_decal_mix, inout vec3 base_color, inout float detail_metallic, inout float detail_lut_9, inout float detail_specular, inout vec3 normal_modified,
-    out vec2 centered
-) {
+void cape_decals(vec4 control_0, vec4 control_1, vec4 control_2, float detail_roughness, float detail_intensity, inout float combined_decal_mix, inout vec3 base_color, inout float detail_metallic, inout float detail_lut_9, inout float detail_specular, inout vec3 normal_modified) {
     vec3 trig_vals = vec3(0.0, cos(control_1.z), sin(control_1.z));
     trig_vals.x = -trig_vals.z;
 
@@ -114,7 +112,6 @@ void cape_decals(vec4 control_0, vec4 control_1, vec4 control_2, float detail_ro
 
     if (abs(decal_area.x) < 0.5 && abs(decal_area.y) < 0.5) {
         decal_uvs = (2.0 * decal_uvs - 1.0) * control_0.zw;
-        centered = decal_uvs;
         float align_yz = dot(decal_uvs, trig_vals.yz);
         float align_xy = dot(decal_uvs, trig_vals.xy);
         if (control_1.w < 0.0) {
@@ -296,6 +293,8 @@ void main() {
     vec4 camo_controls = texelFetch(material_lut, ivec2(21, material_lut_row), 0);
     vec4 detail_tiling = texelFetch(material_lut, ivec2(22, material_lut_row), 0);
 
+    vec4 debug_material_lut = texelFetch(material_lut, ivec2(material_lut_idx, material_lut_row), 0);
+
     // overwritten by composite_array, if used
     vec4 material_detailing_xy = vec4(0);
 
@@ -355,7 +354,6 @@ void main() {
     if (cape_lut_03.w < 0.0) {
         gradient = 1.0 - gradient;
     }
-    float maybe_flipped_gradient = gradient;
 
     gradient = abs(cape_lut_03.w) * clamp(cape_lut_06.w * (gradient - cape_lut_06.z), 0.0, 1.0);
 
@@ -377,8 +375,6 @@ void main() {
     float detail_lut_9 = clamp(lut_10.x + dot(scaled_lut_9, vec4(material_detailing_xy.xy, max(material_detailing_xy.z, 0.0), max(-material_detailing_xy.z, 0.0))), 0.0, 1.0);
 
     base_color.xyz = mix(base_color.xyz, cape_lut_03.xyz, gradient);
-
-    vec3 after_first_gradient = base_color.xyz;
 
     float combined_details = mix(mix(1.0, lut_2.w, detail_intensity), lut_5.w, detail_roughness);
     vec2 temp_detailing;
@@ -437,7 +433,6 @@ void main() {
     } else {
         camo_mix = 1.0;
     }
-    vec2 centered;
 
     float combined_decal_mix = 1.0;
     if (abs(cape_lut_06.y) > 0.001) {
@@ -449,8 +444,7 @@ void main() {
             detail_metallic,
             detail_lut_9,
             detail_specular,
-            normal_modified,
-            centered
+            normal_modified
         );
 
         bool applied_layer_3 = false;
@@ -463,8 +457,7 @@ void main() {
                 detail_metallic,
                 detail_lut_9,
                 detail_specular,
-                normal_modified,
-                centered
+                normal_modified
             );
             applied_layer_3 = abs(cape_lut_12.y) >= 0.001;
             if (applied_layer_3) {
@@ -476,8 +469,7 @@ void main() {
                     detail_metallic,
                     detail_lut_9,
                     detail_specular,
-                    normal_modified,
-                    centered
+                    normal_modified
                 );
             }
         }
@@ -491,8 +483,7 @@ void main() {
                 detail_metallic,
                 detail_lut_9,
                 detail_specular,
-                normal_modified,
-                centered
+                normal_modified
             );
         }
     }
@@ -587,7 +578,13 @@ void main() {
         fragColor = vec4(fragUV2, 0.0, 1.0);
         break;
     case 10:
-        fragColor = vec4(centered, 0.0, 1.0);
+        fragColor = vec4(rowColors[material_lut_row], 1.0);
+        break;
+    case 11:
+        fragColor = vec4(cape_lut_array[cape_lut_idx].xyz, 1.0);
+        break;
+    case 12:
+        fragColor = vec4(debug_material_lut.xyz, 1.0);
         break;
     default:
         // perform basic lighting calcs
