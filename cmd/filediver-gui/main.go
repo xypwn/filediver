@@ -152,11 +152,9 @@ type guiApp struct {
 
 	logger *Logger
 
-	homeDir                   string
-	extensionsDir             string
-	extensions                map[string]*extension
-	prevFfmpegDownloaded      bool
-	prevScriptsDistDownloaded bool
+	homeDir       string
+	extensionsDir string
+	extensions    map[string]*extension
 
 	runner *exec.Runner
 
