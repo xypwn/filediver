@@ -5,7 +5,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 
+	"github.com/adrg/xdg"
 	"github.com/hellflame/argparse"
 	"github.com/jwalton/go-supportscolor"
 	"github.com/xypwn/filediver/app"
@@ -62,6 +64,9 @@ func Init(argp *argparse.Parser) (prt app.Printer, a *app.App) {
 		gameDir = *optGameDir
 	}
 
+	dataHome := filepath.Join(xdg.DataHome, "filediver")
+	prt.Infof("Data home: %q", dataHome)
+
 	ctx := context.Background() // no need to exit cleanly since we're only reading
 	knownHashes := hashes.ParseHashes(hashes.Hashes)
 	knownThinHashes := hashes.ParseHashes(hashes.ThinHashes)
@@ -73,9 +78,7 @@ func Init(argp *argparse.Parser) (prt app.Printer, a *app.App) {
 			}
 			prt.Statusf("Initializing: %s%s", util.PrettyTitleCase(task), suffix)
 		},
-		// TODO: Maybe we can use the cache here, but this does cause some issues with
-		// proper (in)validation and I'm not gonna deal with that at this moment.
-		false, "",
+		true, filepath.Join(dataHome, "cache"),
 	)
 	if err != nil {
 		prt.Fatalf("Error opening game dir: %v", err)
