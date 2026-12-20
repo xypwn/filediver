@@ -82,6 +82,20 @@ func (ex *Extension) DrawAndUpdate(description string) {
 	imgui.PushIDStr(ex.ext.Name)
 	defer imgui.PopID()
 
+	drawErrs := func() bool {
+		ts := ex.ex.SoftPoll()
+		if ex.err != nil || (ts.Err != nil && !errors.Is(ts.Err, context.Canceled)) {
+			if ex.err != nil {
+				imutils.TextError(ex.err)
+			}
+			if ts.Err != nil {
+				imutils.TextError(ts.Err)
+			}
+			return true
+		}
+		return false
+	}
+
 	imgui.TextUnformatted(ex.ext.PrettyName)
 	imutils.Textcf(imgui.NewVec4(0.8, 0.8, 0.8, 1), "%v", description)
 
@@ -112,19 +126,15 @@ func (ex *Extension) DrawAndUpdate(description string) {
 			if ex.presentVersion != "" {
 				label = fnt.I.Download + " Update to version " + ex.ext.WantVersion
 			}
-			if ex.err != nil || (ts.Err != nil && !errors.Is(ts.Err, context.Canceled)) {
-				if ex.err != nil {
-					imutils.TextError(ex.err)
-				}
-				if ts.Err != nil {
-					imutils.TextError(ts.Err)
-				}
+			if drawErrs() {
 				label = fnt.I.Download + " Retry"
 			}
 			if imgui.ButtonV(label, imgui.NewVec2(-math.SmallestNonzeroFloat32, 0)) {
 				ex.err = nil
 				ex.goDownload()
 			}
+		} else {
+			drawErrs()
 		}
 		if ex.presentVersion != "" {
 			if imgui.ButtonV(fnt.I.Delete+" Delete", imgui.NewVec2(-math.SmallestNonzeroFloat32, 0)) {

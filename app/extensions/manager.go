@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"sync"
 
 	"github.com/xypwn/filediver/exec"
 	"github.com/xypwn/filediver/util"
@@ -13,17 +12,6 @@ import (
 
 type Manager struct {
 	dir string
-
-	// Access lock. MUST be used by consumers
-	// to prevent file race conditions if that
-	// is a potential issue (i.e. in GUI).
-	//
-	// You also probably want to use TryLock
-	// methods here to prevent long waiting.
-	//
-	// TODO: We might want to eventually use
-	// a lock file instead.
-	Lock sync.RWMutex
 
 	Extensions      []*Extension
 	PresentVersions map[string]string
@@ -104,12 +92,7 @@ func (m *Manager) GoInstallTask(ctx context.Context, extNameInTaskName bool, ext
 		exts = append(exts, ext)
 	}
 
-	if !m.Lock.TryLock() {
-		return nil, fmt.Errorf("cannot acquire extension lock (extension currently used by another consumer)")
-	}
-
 	return util.GoTask(ctx, func(ctx util.ProgressContext) (struct{}, error) {
-		defer m.Lock.Unlock()
 		for _, ext := range exts {
 			if extNameInTaskName {
 				ctx.PushTask(ext.PrettyName)

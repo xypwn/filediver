@@ -200,10 +200,12 @@ func (r *Runner) prepareCommand(optCtx *context.Context, name string, args []str
 	return cmd
 }
 
+// Command prepares the runner command with the given args and opts.
 func (r *Runner) Command(name string, args []string, opts CmdOpts) *exec.Cmd {
 	return r.prepareCommand(nil, name, args, opts)
 }
 
+// CommandContext is like [Runner.Command], but accepts a cancellation context.
 func (r *Runner) CommandContext(ctx context.Context, name string, args []string, opts CmdOpts) *exec.Cmd {
 	return r.prepareCommand(&ctx, name, args, opts)
 }

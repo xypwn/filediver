@@ -101,7 +101,6 @@ func checkForUpdatesTask(ctx util.ProgressContext, foreground bool) (checkForUpd
 }
 
 type extension struct {
-	*extensions.Extension
 	widget             *widgets.Extension
 	description        string
 	initiallyInstalled bool
@@ -152,9 +151,11 @@ type guiApp struct {
 
 	logger *Logger
 
-	homeDir       string
-	extensionsDir string
-	extensions    map[string]*extension
+	homeDir string
+
+	extensionsDir    string
+	extensionManager *extensions.Manager
+	extensions       map[string]*extension
 
 	runner *exec.Runner
 
@@ -251,28 +252,22 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 	}
 
 	// Init extension info
-	var exts []*extensions.Extension
 	{
-		extFfmpeg, err := extensions.FFmpeg()
+		var err error
+		a.extensionManager, err = extensions.NewManager(a.extensionsDir, version)
 		if err != nil {
 			return err
 		}
-		extScripts, err := extensions.FilediverScripts(version)
-		if err != nil {
-			return err
+		for _, ext := range a.extensionManager.Extensions {
+			a.extensions[ext.Name] = &extension{
+				widget: widgets.NewExtension(a.ctx, a.extensionsDir, ext),
+			}
 		}
-		exts = append(exts, extFfmpeg, extScripts)
-	}
-	for _, ext := range exts {
-		a.extensions[ext.Name] = &extension{
-			Extension: ext,
-			widget:    widgets.NewExtension(a.ctx, a.extensionsDir, ext),
-		}
-	}
-	a.extensions["ffmpeg"].description = `- Preview video
+		a.extensions["ffmpeg"].description = `- Preview video
 - Convert audio to OGG/AAC/MP3
 - Convert video to MP4`
-	a.extensions["filediver-scripts"].description = `- Export models (units/geometry_groups/prefabs/levels) and materials to .blend (Blender)`
+		a.extensions["filediver-scripts"].description = `- Export models (units/geometry_groups/prefabs/levels) and materials to .blend (Blender)`
+	}
 
 	// Delete old executable
 	if err := selfupdate.RemoveOldExecutable(a.ctx, filepath.Join(a.homeDir, "old_executable")); err != nil {
@@ -281,16 +276,13 @@ func (a *guiApp) onInitWindow(state *imgui_wrapper.State) error {
 
 	// Detect extensions
 	var anyExtNeedUpdate bool
-	for _, ext := range a.extensions {
-		instVer, err := ext.GetInstalledVersion(filepath.Join(a.extensionsDir, ext.Subdir))
-		if err != nil {
-			a.showErrorPopup(err)
-			continue
-		}
-		ext.initiallyInstalled = instVer == ext.WantVersion
-		if !ext.initiallyInstalled {
+	for _, ext := range a.extensionManager.Extensions {
+		instVer := a.extensionManager.PresentVersions[ext.Name]
+		inst := instVer == ext.WantVersion
+		if !inst {
 			anyExtNeedUpdate = true
 		}
+		a.extensions[ext.Name].initiallyInstalled = inst
 	}
 	a.redetectRunnerProgs()
 	if version != "" && anyExtNeedUpdate {
@@ -471,10 +463,8 @@ func (a *guiApp) onDraw(state *imgui_wrapper.State) {
 }
 
 func (a *guiApp) redetectRunnerProgs() {
-	for _, ext := range a.extensions {
-		if err := ext.AddToRunner(a.runner, filepath.Join(a.extensionsDir, ext.Subdir)); err != nil {
-			// TODO: Do we do something here?
-		}
+	if err := a.extensionManager.AddInstalledExtensionsToRunner(a.runner); err != nil {
+		// TODO: Do we do something here?
 	}
 
 	if value := os.Getenv("FILEDIVER_BLENDER_IMPORTER_COMMAND"); value != "" {
@@ -1440,12 +1430,12 @@ func (a *guiApp) drawExtensionsWarningPopup() {
 		imgui.PushTextWrapPos()
 		imgui.TextUnformatted("The following recommended extensions are missing or out of date:")
 
-		for _, k := range slices.Sorted(maps.Keys(a.extensions)) {
-			ext := a.extensions[k]
-			if !ext.initiallyInstalled {
+		for _, ext := range a.extensionManager.Extensions {
+			info := a.extensions[ext.Name]
+			if !info.initiallyInstalled {
 				imgui.TextWrapped(ext.PrettyName)
 				imgui.Indent()
-				imgui.TextWrapped(ext.description)
+				imgui.TextWrapped(info.description)
 				imgui.Unindent()
 			}
 		}
