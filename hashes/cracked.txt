@@ -28755,6 +28755,7 @@ content/fac_cyborgs/vehicles/armaments/cyborg_top_turret_mg/animation/pitch
 content/fac_cyborgs/vehicles/armaments/cyborg_top_turret_mg/animation/spin
 content/fac_cyborgs/vehicles/armaments/cyborg_top_turret_mg/animation/yaw
 content/fac_cyborgs/vehicles/armaments/cyborg_top_turret_mg/cyborg_top_turret_mg
+content/fac_cyborgs/vehicles/armaments/tur_scoutwalker_armor_fullcover/tur_scoutwalker_armor_fullcover
 content/fac_cyborgs/vehicles/armaments/tur_scoutwalker_armor_halfcover/tur_scoutwalker_armor_halfcover
 content/fac_cyborgs/vehicles/armaments/wep_scoutwalker_hmg/animation/fire
 content/fac_cyborgs/vehicles/armaments/wep_scoutwalker_hmg/wep_scoutwalker_hmg
