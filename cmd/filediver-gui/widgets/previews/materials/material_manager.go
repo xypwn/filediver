@@ -591,6 +591,9 @@ func (ml *MaterialManager) loadMaterialTexturesAsync(mat *material.Material, tex
 }
 
 func (ml *MaterialManager) FinalizeMaterialTextures(material Material) error {
+	if material == nil {
+		return nil
+	}
 	for idx, texture := range material.Textures() {
 		if texture.override == texture.previousOverride {
 			continue
@@ -627,6 +630,10 @@ func (ml *MaterialManager) FinalizeMaterialTextures(material Material) error {
 			}
 		}
 		gl.ProgramUniform1i(material.Program(), uniform, int32(idx))
+	}
+
+	if material.Bakeable() {
+		ml.FinalizeMaterialTextures(material.GetBakeable())
 	}
 	return nil
 }

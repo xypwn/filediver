@@ -31,11 +31,19 @@ func (mat *BaseMaterial) Generate() error {
 	return errors.ErrUnsupported
 }
 
-func (mat *BaseMaterial) generate(shaderPaths []string, textures int, uniforms []string) error {
-	if mat.program != 0 || len(mat.uniformBlocks) > 0 || len(mat.uniforms.locations) > 0 {
-		// already generated this material
-		return nil
-	}
+func (mat *BaseMaterial) isGenerated() bool {
+	return mat.program != 0 || len(mat.uniformBlocks) > 0 || len(mat.uniforms.locations) > 0
+}
+
+func (mat *BaseMaterial) compile(shaderPaths []string) (err error) {
+	mat.program, err = glutils.CreateProgramFromSources(
+		unitPreviewShaderCode,
+		shaderPaths...,
+	)
+	return
+}
+
+func (mat *BaseMaterial) buildAndCache(shaderPaths []string) error {
 	if shaderCache == nil {
 		shaderCache = make(map[string]shaderCacheEntry)
 	}
@@ -45,11 +53,7 @@ func (mat *BaseMaterial) generate(shaderPaths []string, textures int, uniforms [
 	if entry, contains = shaderCache[mat.shaderCacheKey]; contains {
 		mat.program = entry.program
 	} else {
-		var err error
-		mat.program, err = glutils.CreateProgramFromSources(
-			unitPreviewShaderCode,
-			shaderPaths...,
-		)
+		err := mat.compile(shaderPaths)
 		if err != nil {
 			return err
 		}
@@ -57,11 +61,10 @@ func (mat *BaseMaterial) generate(shaderPaths []string, textures int, uniforms [
 	}
 	entry.users += 1
 	shaderCache[mat.shaderCacheKey] = entry
+	return nil
+}
 
-	mat.textures = make([]Texture, textures)
-
-	mat.uniforms.generate(mat.program)
-
+func (mat *BaseMaterial) createUniformBlocks() {
 	var numBlocks int32
 	gl.GetProgramInterfaceiv(mat.program, gl.UNIFORM_BLOCK, gl.ACTIVE_RESOURCES, &numBlocks)
 	for blockIdx := range numBlocks {
@@ -78,7 +81,20 @@ func (mat *BaseMaterial) generate(shaderPaths []string, textures int, uniforms [
 		block.generate(mat.program, blockName)
 		mat.uniformBlocks = append(mat.uniformBlocks, block)
 	}
+}
 
+func (mat *BaseMaterial) generate(shaderPaths []string, textures int, _ []string) error {
+	if mat.isGenerated() {
+		// already generated this material
+		return nil
+	}
+	if err := mat.buildAndCache(shaderPaths); err != nil {
+		return err
+	}
+
+	mat.textures = make([]Texture, textures)
+	mat.uniforms.generate(mat.program)
+	mat.createUniformBlocks()
 	return nil
 }
 
@@ -240,10 +256,6 @@ func (mat *BaseMaterial) SetOverride(override stingray.FileID) {
 	mat.override = override
 }
 
-func (mat *BaseMaterial) AddTexture(texture Texture) {
-	mat.textures = append(mat.textures, texture)
-}
-
 func (mat *BaseMaterial) InitSettings(settings map[stingray.ThinHash][]float32, lookupThinHash func(stingray.ThinHash) string) {
 	for setting, value := range settings {
 		settingName := lookupThinHash(setting)
@@ -261,8 +273,22 @@ func (mat *BaseMaterial) Program() uint32 {
 	return mat.program
 }
 
+func (mat *BaseMaterial) AddTexture(texture Texture) {
+	mat.textures = append(mat.textures, texture)
+}
+
 func (mat *BaseMaterial) Textures() []Texture {
 	return mat.textures
+}
+
+func (mat *BaseMaterial) SetTextureLocation(location, value int32) {
+	gl.ProgramUniform1i(mat.program, location, value)
+}
+
+func (mat *BaseMaterial) SetTextureSettings(idx int, id uint32, override stingray.FileID, created bool) {
+	mat.textures[idx].id = id
+	mat.textures[idx].created = created
+	mat.textures[idx].previousOverride = override
 }
 
 func (mat *BaseMaterial) GetUniform(name string) int32 {
@@ -283,6 +309,18 @@ func (mat *BaseMaterial) Name() string {
 
 func (mat *BaseMaterial) Shown() bool {
 	return mat.shown
+}
+
+func (mat *BaseMaterial) Bakeable() bool {
+	return false
+}
+
+func (mat *BaseMaterial) UseBakeable() bool {
+	return false
+}
+
+func (mat *BaseMaterial) GetBakeable() Material {
+	return nil
 }
 
 func NewBaseMaterial(id stingray.FileID, name string, shown bool) Material {
