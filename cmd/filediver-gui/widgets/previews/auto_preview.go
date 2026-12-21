@@ -87,7 +87,7 @@ type ExtractorPlanetParameters struct {
 	UpdateAssetOverrides func(string, bool)
 }
 
-func NewAutoPreview(otoCtx *oto.Context, cfg *appconfig.Config, audioSampleRate int, hashes map[stingray.Hash]string, thinhashes map[stingray.ThinHash]string, getResourceGenerator common.GetResourceGeneratorFunc, getOverride func(stingray.FileID) stingray.FileID, runner *exec.Runner, planetParams ExtractorPlanetParameters, armorParams common.ExtractorArmorParameters) (*AutoPreview, error) {
+func NewAutoPreview(otoCtx *oto.Context, cfg *appconfig.Config, audioSampleRate int, hashes map[stingray.Hash]string, thinhashes map[stingray.ThinHash]string, getResourceGenerator common.GetResourceGeneratorFunc, getOverride func(stingray.FileID) stingray.FileID, runner *exec.Runner, planetParams ExtractorPlanetParameters, armorParams common.ExtractorArmorParameters, outDir *string) (*AutoPreview, error) {
 	var err error
 	pv := &AutoPreview{
 		hashes:               hashes,
@@ -114,7 +114,7 @@ func NewAutoPreview(otoCtx *oto.Context, cfg *appconfig.Config, audioSampleRate 
 		return
 	}
 
-	pv.previews.unit, err = NewUnitPreview(getResourceGenerator(true), pv.getOverride, armorParams, pv.lookupHash, pv.lookupThinHash, cfg)
+	pv.previews.unit, err = NewUnitPreview(getResourceGenerator(true), pv.getOverride, armorParams, pv.lookupHash, pv.lookupThinHash, cfg, outDir)
 	if err != nil {
 		return nil, err
 	}
