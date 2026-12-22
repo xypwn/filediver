@@ -589,6 +589,6 @@ void main() {
         break;
     default:
         // perform basic lighting calcs
-        fragColor = calculateLighting(base_color, roughness, detail_metallic, 0.0, 1.0-ao, normal_modified, 1.2, 1.0);
+        fragColor = calculateLighting(vec4(base_color.xyz, 1.0), roughness, detail_metallic, 0.0, 1.0-ao, normal_modified, 1.2, 1.0);
     }
 }
