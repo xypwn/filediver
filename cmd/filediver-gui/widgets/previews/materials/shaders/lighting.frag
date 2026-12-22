@@ -69,6 +69,9 @@ vec3 gamma(vec3 color, float value) {
 
 // Normal is expected to be in tangent space
 vec4 calculateLighting(vec4 base_color, float roughness, float metallic, float specular, float ambient_occlusion, vec3 normal, float saturation, float contrast) {
+    if(gl_FrontFacing) {
+        normal = -normal;
+    }
     vec3 ambient = ambient_color * ambient_occlusion;
     vec3 lightDirection = normalize(fragTangentLightPosition - fragTangentFragmentPosition);
     vec3 diffuse = max(dot(normal, lightDirection), 0) * light_color;
