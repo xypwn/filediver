@@ -1,15 +1,13 @@
 #version 430 core
 
+#include "utils.frag"
 #include "lighting.frag"
 
 out vec4 fragColor;
 
-in vec3 fragPosition;
 in vec2 fragUV0;
 in vec2 fragUV1;
 in vec2 fragUV2;
-in mat3 dbg_fragTBN;
-in mat3 dbg_fragITBN;
 
 uniform sampler2D decal_sheet;
 uniform sampler2DArray composite_array;
@@ -399,5 +397,5 @@ void main() {
     normal_modified = normalize(normal_modified);
 
     // perform basic lighting calcs
-    fragColor = calculateLighting(base_color, roughness, detail_metallic, 0.0, base_data_sample.z, normal_modified, 1.2, 1.0);
+    fragColor = calculateLighting(vec4(base_color.xyz, 1.0), roughness, detail_metallic, 0.0, base_data_sample.z, normal_modified, 1.2, 1.0);
 }

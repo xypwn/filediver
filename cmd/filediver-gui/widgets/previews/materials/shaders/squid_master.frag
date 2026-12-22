@@ -1,5 +1,6 @@
 #version 430 core
 
+#include "utils.frag"
 #include "lighting.frag"
 
 out vec4 fragColor;
