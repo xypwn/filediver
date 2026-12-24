@@ -11,17 +11,20 @@ func DrawTaskState[T any](name string, ts util.TaskState[T]) {
 	imgui.PushIDStr(name)
 	defer imgui.PopID()
 
-	text := name
-	if i := strings.Index(text, "##"); i != -1 {
-		text = text[:i]
+	var s strings.Builder
+	i := strings.Index(name, "##")
+	if i == -1 {
+		i = len(name)
 	}
-	if ts.Status != "" {
-		if text != "" {
-			text += ": "
+	s.WriteString(name[:i])
+	combinedStatus := util.ProgressTaskStatusString(ts.TaskName, ts.Status)
+	if combinedStatus != "" {
+		if s.Len() != 0 {
+			s.WriteString(": ")
 		}
-		text += util.ProgressTaskStatusString(ts.TaskName, ts.Status)
+		s.WriteString(combinedStatus)
 	}
-	imgui.TextUnformatted(text)
+	imgui.TextUnformatted(util.UpperFirst(s.String()))
 	if ts.Progress == -1 {
 		imgui.ProgressBar(-1 * float32(imgui.Time()))
 	} else {

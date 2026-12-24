@@ -1,12 +1,15 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import Dict, Optional
+
 import bpy.types
+
 
 class FilediverMaterialLoaderInterface(ABC):
     """Interface for material loaders"""
 
     @abstractmethod
-    def load_material(self, resource_path: str) -> None:
+    def load_material(self, resource_path: Path) -> None:
         """Load the material from the template file"""
 
     @abstractmethod

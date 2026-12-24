@@ -1,12 +1,13 @@
-from bpy.types import BlendData, Image
-from typing import Dict, Tuple, Optional
-import numpy as np
+import struct
 from io import BytesIO
 from pathlib import Path
-import struct
+from typing import Dict, Optional, Tuple
 
-from openexr.types import OpenEXR
+import numpy as np
+from bpy.types import BlendData, Image
 from dds_float16 import DDS
+from openexr.types import OpenEXR
+
 
 def get_data(gltf: dict, bufferViewIdx: int) -> bytes:
     bufferView: Dict[str, int] = gltf["bufferViews"][bufferViewIdx]

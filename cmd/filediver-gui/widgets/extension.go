@@ -4,104 +4,37 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/AllenDang/cimgui-go/imgui"
+	"github.com/xypwn/filediver/app/extensions"
 	fnt "github.com/xypwn/filediver/cmd/filediver-gui/fonts"
-	"github.com/xypwn/filediver/cmd/filediver-gui/github"
 	"github.com/xypwn/filediver/cmd/filediver-gui/imutils"
-	"github.com/xypwn/filediver/fileutil"
 	"github.com/xypwn/filediver/util"
 )
 
-func extensionDownloadAndInstallTask(ctx util.ProgressContext, outDir, tempArPath, url, versionFilePath, resolvedVersion string, stripFirstDir bool) error {
-	ctx.SetProgress(-1, "preparing")
-	if err := os.MkdirAll(outDir, os.ModePerm); err != nil {
-		return err
-	}
-
-	if err := fileutil.Download(ctx, tempArPath, url, 0666, true); err != nil {
-		return err
-	}
-
-	ctx.PushTask("extracting")
-	if _, err := fileutil.Unarchive(ctx, tempArPath, outDir, stripFirstDir); err != nil {
-		return err
-	}
-	ctx.PopTask()
-
-	ctx.SetProgress(-1, "installing")
-
-	if err := os.WriteFile(versionFilePath, []byte(resolvedVersion), 0666); err != nil {
-		return err
-	}
-	if err := os.Remove(tempArPath); err != nil {
-		return err
-	}
-	return nil
-}
-
-func diskUsage(path string) (int64, error) {
-	var res int64
-	err := filepath.WalkDir(path, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		if info.Mode().IsRegular() {
-			res += info.Size()
-		}
-		return nil
-	})
-	if err != nil {
-		return 0, err
-	}
-	return res, nil
-}
-
 type Extension struct {
-	ctx           context.Context
-	parentDir     string
-	name          string
-	ghAsset       github.ReleaseAssetInfo
-	stripFirstDir bool
-	diskUsage     int // size of decompressed download on disk, 0
-	ex            *util.Task[struct{}]
+	ctx context.Context
+	ext *extensions.Extension
+
+	dir string
+
+	diskUsage int // size of decompressed download on disk, 0
+	ex        *util.Task[struct{}]
 
 	err            error
 	checked        bool
 	presentVersion string // "" if not downloaded
 }
 
-func NewExtension(ctx context.Context, parentDir, name string, ghAsset github.ReleaseAssetInfo, stripFirstDir bool) *Extension {
+func NewExtension(ctx context.Context, extensionsDir string, ext *extensions.Extension) *Extension {
 	return &Extension{
-		ctx:           ctx,
-		parentDir:     parentDir,
-		name:          name,
-		ghAsset:       ghAsset,
-		stripFirstDir: stripFirstDir,
+		ctx: ctx,
+		ext: ext,
+		dir: filepath.Join(extensionsDir, ext.Subdir),
 	}
-}
-
-func (ex *Extension) checkPresentVersion() (string, error) {
-	versionPath := filepath.Join(ex.parentDir, ex.name+"_version")
-	if _, err := os.Stat(versionPath); err == nil {
-		verB, err := os.ReadFile(versionPath)
-		if err != nil {
-			return "", err
-		}
-		return strings.TrimSpace(string(verB)), nil
-	} else if !os.IsNotExist(err) {
-		return "", err
-	}
-	return "", nil
 }
 
 func (ex *Extension) goDownload() {
@@ -109,14 +42,7 @@ func (ex *Extension) goDownload() {
 		ex.check()
 	}
 	ex.ex = util.GoTask(ex.ctx, func(ctx util.ProgressContext) (struct{}, error) {
-		return struct{}{}, extensionDownloadAndInstallTask(ctx,
-			ex.Dir(),
-			filepath.Join(ex.Dir(), ex.ghAsset.Filename),
-			ex.ghAsset.DownloadUrl,
-			filepath.Join(ex.parentDir, ex.name+"_version"),
-			ex.ghAsset.ResolvedVersion,
-			ex.stripFirstDir,
-		)
+		return struct{}{}, ex.ext.Install(ctx, ex.dir)
 	})
 }
 
@@ -127,7 +53,7 @@ func (ex *Extension) check() {
 		ex.checked = true
 	}()
 
-	presentVersion, err := ex.checkPresentVersion()
+	presentVersion, err := ex.ext.GetInstalledVersion(ex.dir)
 	if err != nil {
 		ex.err = fmt.Errorf("checking current version: %w", err)
 		return
@@ -135,7 +61,7 @@ func (ex *Extension) check() {
 	ex.presentVersion = presentVersion
 
 	if ex.presentVersion != "" {
-		du, err := diskUsage(ex.Dir())
+		du, err := ex.ext.GetDiskUsage(ex.dir)
 		if err != nil {
 			ex.err = fmt.Errorf("checking disk usage: %w", err)
 			return
@@ -144,24 +70,33 @@ func (ex *Extension) check() {
 	}
 }
 
-// Returns the output directory.
-func (ex *Extension) Dir() string {
-	return filepath.Join(ex.parentDir, ex.name)
-}
-
 // Returns true if requested version is already downloaded.
 func (ex *Extension) HaveRequestedVersion() bool {
 	if !ex.checked {
 		ex.check()
 	}
-	return ex.presentVersion == ex.ghAsset.ResolvedVersion
+	return ex.presentVersion == ex.ext.WantVersion
 }
 
-func (ex *Extension) DrawAndUpdate(title, description string) {
-	imgui.PushIDStr(title)
+func (ex *Extension) DrawAndUpdate(description string) {
+	imgui.PushIDStr(ex.ext.Name)
 	defer imgui.PopID()
 
-	imgui.TextUnformatted(title)
+	drawErrs := func() bool {
+		ts := ex.ex.SoftPoll()
+		if ex.err != nil || (ts.Err != nil && !errors.Is(ts.Err, context.Canceled)) {
+			if ex.err != nil {
+				imutils.TextError(ex.err)
+			}
+			if ts.Err != nil {
+				imutils.TextError(ts.Err)
+			}
+			return true
+		}
+		return false
+	}
+
+	imgui.TextUnformatted(ex.ext.PrettyName)
 	imutils.Textcf(imgui.NewVec4(0.8, 0.8, 0.8, 1), "%v", description)
 
 	const mebi = 1 << 20
@@ -189,21 +124,17 @@ func (ex *Extension) DrawAndUpdate(title, description string) {
 		if !ex.HaveRequestedVersion() {
 			label := fnt.I.Download + " Download"
 			if ex.presentVersion != "" {
-				label = fnt.I.Download + " Update to version " + ex.ghAsset.ResolvedVersion
+				label = fnt.I.Download + " Update to version " + ex.ext.WantVersion
 			}
-			if ex.err != nil || (ts.Err != nil && !errors.Is(ts.Err, context.Canceled)) {
-				if ex.err != nil {
-					imutils.TextError(ex.err)
-				}
-				if ts.Err != nil {
-					imutils.TextError(ts.Err)
-				}
+			if drawErrs() {
 				label = fnt.I.Download + " Retry"
 			}
 			if imgui.ButtonV(label, imgui.NewVec2(-math.SmallestNonzeroFloat32, 0)) {
 				ex.err = nil
 				ex.goDownload()
 			}
+		} else {
+			drawErrs()
 		}
 		if ex.presentVersion != "" {
 			if imgui.ButtonV(fnt.I.Delete+" Delete", imgui.NewVec2(-math.SmallestNonzeroFloat32, 0)) {
@@ -212,12 +143,9 @@ func (ex *Extension) DrawAndUpdate(title, description string) {
 		}
 		imutils.SetNextWindowPosCenter()
 		if imgui.BeginPopupModalV("Confirm delete", nil, imgui.WindowFlagsAlwaysAutoResize) {
-			imutils.Textf("Delete %v?\nYou can always re-download it.", title)
+			imutils.Textf("Delete %v?\nYou can always re-download it.", ex.ext.Name)
 			if imgui.ButtonV("Delete", imutils.SVec2(80, 0)) {
-				if err := os.Remove(filepath.Join(ex.parentDir, ex.name+"_version")); err == nil {
-					_ = os.Remove(filepath.Join(ex.parentDir, ex.name+".tmp"))
-					_ = os.RemoveAll(ex.Dir())
-				}
+				_ = os.RemoveAll(ex.dir)
 				ex.checked = false
 				imgui.CloseCurrentPopup()
 			}

@@ -24,29 +24,27 @@ type ReleaseAssetInfo struct {
 	DownloadUrl     string
 }
 
-// Fetches github release artifact information.
-// Leave version empty to automatically resolve latest version.
-func (asset ReleaseAsset) FetchInfo(version string) (info ReleaseAssetInfo, err error) {
+// Gets github release artifact information.
+func (asset ReleaseAsset) GetInfo(version string) (info ReleaseAssetInfo) {
+	info.ReleaseAsset = asset
+	url := fmt.Sprintf("https://github.com/%v/%v/releases/download/%v/%v", asset.User, asset.Repo, version, asset.Filename)
+	info.ResolvedVersion = version
+	info.DownloadUrl = url
+	return
+}
+
+// Fetches github release artifact information for the latest release of the given asset.
+func (asset ReleaseAsset) GetLatestInfo() (info ReleaseAssetInfo, err error) {
 	info.ReleaseAsset = asset
 
-	var url string
-	if version == "" {
-		url = fmt.Sprintf("https://github.com/%v/%v/releases/latest/download/%v", asset.User, asset.Repo, asset.Filename)
-	} else {
-		url = fmt.Sprintf("https://github.com/%v/%v/releases/download/%v/%v", asset.User, asset.Repo, version, asset.Filename)
-	}
+	url := fmt.Sprintf("https://github.com/%v/%v/releases/latest/download/%v", asset.User, asset.Repo, asset.Filename)
 
 	versionFromURL := func(url string) (version string, ok bool) {
 		m := reGHVersionedReleaseDLURL.FindStringSubmatch(url)
-		if len(m) <= 1 {
+		if m == nil {
 			return "", false
 		}
 		return m[1], true
-	}
-	if ver, ok := versionFromURL(url); ok {
-		info.ResolvedVersion = ver
-		info.DownloadUrl = url
-		return
 	}
 
 	resp, err := (&http.Client{

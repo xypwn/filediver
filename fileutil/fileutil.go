@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -80,6 +79,8 @@ func Download(ctx util.ProgressContext, dest, url string, perms int, progressSta
 }
 
 func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstDir bool) (files []string, err error) {
+	ctx.SetProgress(-1, "extracting")
+
 	var arEx archives.Extractor
 	{
 		var ok bool
@@ -93,13 +94,6 @@ func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstD
 		}
 	}
 
-	// Limited exponential growth function, since we have to
-	// guess the number of files in the archive.
-	// 0 at x = 0, 1 at x = ∞, 0.5 at x = lambda.
-	limitedExponential := func(x, lambda float64) float64 {
-		return 1 - math.Pow(2, -x/lambda)
-	}
-
 	var extractedFileNames []string
 	arR, err := os.Open(arPath)
 	if err != nil {
@@ -107,7 +101,6 @@ func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstD
 	}
 	defer arR.Close()
 
-	progCtx := ctx
 	if err := arEx.Extract(ctx, arR, func(ctxCtx context.Context, fInfo archives.FileInfo) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -144,10 +137,14 @@ func Unarchive(ctx util.ProgressContext, arPath string, dest string, stripFirstD
 			return err
 		}
 		extractedFileNames = append(extractedFileNames, nameInArchive)
-		progCtx.SetProgress(limitedExponential(float64(len(extractedFileNames)), 5), "")
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 	return extractedFileNames, nil
+}
+
+func PrefixSuffixBase(name, prefix, suffix string) string {
+	d, f := filepath.Split(name)
+	return d + prefix + f + suffix
 }
