@@ -46,7 +46,11 @@ uniform vec3 viewPosition;
 
 
 void main() {
-    gl_Position = vec4(mod(abs(inUV), 1.0) * 2.0 - 1.0, 0.0, 1.0);
+    vec2 uvs = inUV;
+    if (inUV.x >= 1.0) {
+        uvs = mod(inUV, 1.0);
+    }
+    gl_Position = vec4(uvs * 2.0 - 1.0, 0.0, 1.0);
     fragPosition = vec3(model * vec4(inPosition, 1.0));
     fragInstPosition = vec3(instanceModel * vec4(inPosition, 1.0));
     objPosition = inPosition;
