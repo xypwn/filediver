@@ -242,7 +242,6 @@ type UnitPreviewState struct {
 	selectedSet              int64
 	entityHashes             map[stingray.FileID][]stingray.Hash
 	currentEntity            map[stingray.FileID]int
-	previousEntity           map[stingray.FileID]int
 	overrideEntity           *string
 	availableSwaps           map[stingray.FileID]map[string][]datalib.MaterialSwap
 	currentSwaps             map[stingray.FileID]map[string]int
@@ -1623,7 +1622,6 @@ func (pv *UnitPreviewState) loadUnit(fileID stingray.FileID, mainData, gpuData [
 	if pv.entityHashes == nil {
 		pv.entityHashes = make(map[stingray.FileID][]stingray.Hash)
 		pv.currentEntity = make(map[stingray.FileID]int)
-		pv.previousEntity = make(map[stingray.FileID]int)
 	}
 	pv.entityHashes[fileID] = datalib.UnitsToEntities(fileID.Name)
 	pv.entityHashes[fileID] = slices.SortedFunc(slices.Values(pv.entityHashes[fileID]), func(h1, h2 stingray.Hash) int {
@@ -1631,8 +1629,7 @@ func (pv *UnitPreviewState) loadUnit(fileID stingray.FileID, mainData, gpuData [
 	})
 
 	if currEntity, contains := pv.currentEntity[fileID]; !contains || currEntity > len(pv.entityHashes[fileID]) {
-		pv.currentEntity[fileID] = 0
-		pv.previousEntity[fileID] = 0
+		pv.currentEntity[fileID] = max(slices.Index(pv.entityHashes[fileID], fileID.Name), 0)
 	}
 
 	materialSwaps, _ := datalib.ParseMaterialSwapComponents()
@@ -1641,6 +1638,9 @@ func (pv *UnitPreviewState) loadUnit(fileID stingray.FileID, mainData, gpuData [
 	}
 	pv.availableSwaps[fileID] = pv.getAvailableMaterialSwaps(fileID, materialSwaps)
 	pv.paintSchemes = pv.getPaintSchemes(fileID)
+	if len(pv.paintSchemes) == 0 {
+		pv.paintSchemes = pv.getVehicleSkins(fileID)
+	}
 
 	if pv.autoZoomEnabled {
 		pv.doAutoZoomNextFrame = true
@@ -3367,15 +3367,11 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 		}
 	}
 
-	// materialSwaps, _ := datalib.ParseMaterialSwapComponents()
-	// weaponCustomizations, _ := datalib.ParseWeaponCustomizationComponents(datalib.GetResourceFunc(pv.getResource), make(map[uint32]string))
-
 	var availableSwaps map[string][]datalib.MaterialSwap
-	var ok bool
 	if pv.availableSwaps != nil {
-		availableSwaps, ok = pv.availableSwaps[pv.rootHash]
+		availableSwaps, _ = pv.availableSwaps[pv.rootHash]
 	}
-	if ok && len(availableSwaps) > 0 && pv.rootHash.Type == UNIT {
+	if (len(availableSwaps) > 0 || len(pv.paintSchemes) > 0) && pv.rootHash.Type == UNIT {
 		imgui.SameLine()
 		if imgui.BeginComboV("Skins", "", imgui.ComboFlagsNoPreview) {
 			keys := slices.Sorted(maps.Keys(availableSwaps))
@@ -3392,34 +3388,15 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 				}
 				imgui.Unindent()
 			}
-			imgui.EndCombo()
-		}
-	}
-
-	if len(pv.paintSchemes) > 0 && pv.rootHash.Type == UNIT {
-		entityHash := pv.entityHashes[pv.rootHash][pv.currentEntity[pv.rootHash]]
-		components, err := datalib.ParseWeaponCustomizationComponents(datalib.GetResourceFunc(pv.getResource), map[uint32]string{})
-		var ok bool
-		if err == nil {
-			var component datalib.WeaponCustomizationComponent
-			component, ok = components[entityHash]
-			if ok {
-				ok = slices.Contains(component.CustomizationSlots[:], enum.WeaponCustomizationSlot_PaintScheme)
-			}
-		}
-		if ok {
-			imgui.SameLine()
-			if imgui.BeginComboV("Paint Scheme", "", imgui.ComboFlagsNoPreview) {
-				keys := slices.Sorted(maps.Keys(pv.paintSchemes))
-				for _, slot := range keys {
-					label := slot
-					if imgui.SelectableBoolV(label, slot == pv.currentPaintScheme, imgui.SelectableFlagsNoAutoClosePopups, imgui.Vec2{}) {
-						pv.currentPaintScheme = slot
-						pv.applyCurrentMaterialSwaps()
-					}
+			keys = slices.Sorted(maps.Keys(pv.paintSchemes))
+			for _, slot := range keys {
+				label := slot
+				if imgui.SelectableBoolV(label, slot == pv.currentPaintScheme, imgui.SelectableFlagsNoAutoClosePopups, imgui.Vec2{}) {
+					pv.currentPaintScheme = slot
+					pv.applyCurrentMaterialSwaps()
 				}
-				imgui.EndCombo()
 			}
+			imgui.EndCombo()
 		}
 	}
 
@@ -3528,6 +3505,49 @@ func (pv *UnitPreviewState) overrideArmorMaterial(hash, materialId stingray.File
 	overrideLUTMaterial(mat, armorInfo, pv.selectedCamo)
 	material = pv.ml.LoadMaterial(materialId, material.Name(), material.Shown(), mat, material, hash)
 	pv.objects[hash][name].materials[group] = material
+}
+
+func (pv *UnitPreviewState) getVehicleSkins(fileId stingray.FileID) map[string][]datalib.UnitCustomizationMaterialOverrides {
+	entityHash := pv.entityHashes[fileId][pv.currentEntity[fileId]]
+	unitCustomizationComponents, err := datalib.ParseUnitCustomizationComponents()
+	if err != nil {
+		return nil
+	}
+	_, ok := unitCustomizationComponents[entityHash]
+	if !ok {
+		return nil
+	}
+
+	unitCustomizations, err := datalib.ParseUnitCustomizationSettings(datalib.GetResourceFunc(pv.getResource), map[uint32]string{})
+	if err != nil {
+		return nil
+	}
+
+	var customization datalib.UnitCustomizationSettings
+	var found bool
+	for i := range unitCustomizations {
+		unit, err := unitCustomizations[i].CollectionType.Unit()
+		if err == nil && unit == entityHash {
+			customization = unitCustomizations[i]
+			found = true
+			break
+		}
+	}
+
+	if !found {
+		return nil
+	}
+
+	toReturn := make(map[string][]datalib.UnitCustomizationMaterialOverrides)
+	for _, paint := range customization.Skins {
+		name := filepath.Base(pv.lookupHash(paint.Archive))
+		if paint.Archive.Value == 0 {
+			name = "default"
+			paint.Customization.MaterialsTexturesOverrides = make([]datalib.UnitCustomizationMaterialOverrides, 1)
+		}
+		toReturn[name] = paint.Customization.MaterialsTexturesOverrides
+	}
+	return toReturn
 }
 
 func (pv *UnitPreviewState) getPaintSchemes(fileId stingray.FileID) map[string][]datalib.UnitCustomizationMaterialOverrides {
@@ -4029,11 +4049,13 @@ func (pv *UnitPreviewState) drawNodeTree(curr unitPreviewNode, nodeId stingray.F
 				for idx, entity := range entities {
 					label = filepath.Base(pv.lookupHash(entity))
 					if imgui.SelectableBoolV(label, idx == currentIdx, imgui.SelectableFlagsNone, imgui.Vec2{}) {
-						pv.previousEntity[nodeId] = currentIdx
 						pv.currentEntity[nodeId] = idx
 						materialSwaps, _ := datalib.ParseMaterialSwapComponents()
 						pv.availableSwaps[nodeId] = pv.getAvailableMaterialSwaps(nodeId, materialSwaps)
 						pv.paintSchemes = pv.getPaintSchemes(nodeId)
+						if len(pv.paintSchemes) == 0 {
+							pv.paintSchemes = pv.getVehicleSkins(nodeId)
+						}
 
 						pv.applyCurrentMaterialSwaps()
 
