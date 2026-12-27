@@ -877,7 +877,7 @@ func (a *App) ExtractFile(ctx context.Context, id stingray.FileID, outDir string
 	}
 
 	outName := name
-	if extrCfg.HashFileNames {
+	if extrCfg.NoExportNameLookup {
 		outName = id.Name.String()
 	}
 	outPath := filepath.Join(outDir, outName)

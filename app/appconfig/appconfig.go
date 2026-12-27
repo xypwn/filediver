@@ -57,7 +57,7 @@ func init() {
 // is targeting.
 type Config struct {
 	Gamedir       string `cfg:"short=g tags=directory default=<auto-detect> help='Helldivers 2 game directory'"`
-	HashFileNames bool   `cfg:"help='name exported files by hash, even if their name is known'"`
+	NoExportNameLookup bool   `cfg:"help='name all exported files by their hash, even if they have a known name'"`
 	Audio         struct {
 		Format string `cfg:"options=ogg,wav,aac,mp3,wwise,raw help='common media formats: ogg,wav,aac,mp3; wwise to extract as wem/bnk'"`
 	} `cfg:"tags=t:wwise_stream,t:wwise_bank help='audio collections/streams'"`
