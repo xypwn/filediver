@@ -3390,8 +3390,7 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 			}
 			keys = slices.Sorted(maps.Keys(pv.paintSchemes))
 			for _, slot := range keys {
-				label := slot
-				if imgui.SelectableBoolV(label, slot == pv.currentPaintScheme, imgui.SelectableFlagsNoAutoClosePopups, imgui.Vec2{}) {
+				if imgui.SelectableBoolV(slot, slot == pv.currentPaintScheme, imgui.SelectableFlagsNoAutoClosePopups, imgui.Vec2{}) {
 					pv.currentPaintScheme = slot
 					pv.applyCurrentMaterialSwaps()
 				}
@@ -3458,7 +3457,11 @@ func (pv *UnitPreviewState) applyCurrentMaterialSwaps() {
 		}
 	}
 
-	if len(pv.currentSwaps) == 0 {
+	var ok bool
+	if pv.currentSwaps != nil {
+		_, ok = pv.currentSwaps[pv.rootHash]
+	}
+	if pv.currentSwaps == nil || !ok {
 		hash := pv.rootHash
 		var paintScheme []datalib.UnitCustomizationMaterialOverrides
 		var ok bool
