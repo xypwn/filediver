@@ -10,10 +10,11 @@ uniform sampler2D ibl_brdf_lut;
 layout(shared, binding = 10) uniform LightingBlock {
     vec3 ambient_color;
     vec3 light_color;
+    uint disable_tone_mapping;
 };
 
 // Normal is expected to be in tangent space
-vec4 calculateLighting(vec4 base_color, float roughness, float metallic, float specular, float ambient_occlusion, vec3 normal, float saturation, float contrast) {
+vec4 calculateLighting(vec4 base_color, float roughness, float metallic, float specular, float ambient_occlusion, vec3 normal, vec3 emissive_color, float emissive_intensity, float saturation, float contrast) {
     if(gl_FrontFacing) {
         normal = -normal;
     }
@@ -56,5 +57,25 @@ vec4 calculateLighting(vec4 base_color, float roughness, float metallic, float s
     // adjust contrast
     base_color.rgb = (base_color.rgb - 0.5) * contrast + 0.5;
 
-    return vec4(diffuseLight * mix(base_color.rgb, vec3(0.0), metallic) + reflectedLight, 1.0);
+    vec4 result = vec4(diffuseLight * mix(base_color.rgb, vec3(0.0), metallic) + reflectedLight, 1.0);
+    result.rgb += emissive_color * emissive_intensity;
+
+    if (disable_tone_mapping == 1) {
+        return result;
+    }
+
+    // Tone Mapping - Khronos PBR Neutral
+    // https://github.com/KhronosGroup/ToneMapping/blob/main/PBR_Neutral/README.md#pbr-neutral-specification
+    const float F90 = 0.04; // Fresnel reflection for IoR 1.5 materials at 90 degrees angle of incidence
+    const float Ks = 0.8 - F90; // parameter controlling when highlight compression starts.
+    const float Kd = 0.15; // parameter controlling speed of desaturation.
+    float x = min(min(result.r, result.g), result.b);
+    float f = x <= (2 * F90) ? x - pow(x, 2.0) / (4 * F90) : F90;
+    float p = max(max(result.r - f, result.g - f), result.b - f);
+    float pn = 1.0 - pow(1.0 - Ks, 2.0) / (p + 1.0 - 2.0 * Ks);
+    float g = 1.0 / (Kd * (p - pn) + 1.0);
+
+    result.rgb = (p <= Ks) ? result.rgb - f : (result.rgb - f) * (pn / p) * g + vec3(pn) * (1.0 - g);
+
+    return result;
 }

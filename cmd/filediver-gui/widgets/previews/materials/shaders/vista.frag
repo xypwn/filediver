@@ -180,7 +180,7 @@ void main() {
         detail_ao = sharpened_normal.z * data_sample.z + detail_ao;
         detail_roughness = sharpened_normal.z * data_sample.w + detail_roughness;
     }
-    
+
     vec3 combined_detail_normal = vec3(detail_normal_z.x + detail_normal_y.y, detail_normal_z.y + detail_normal_x.y, detail_normal_x.x + detail_normal_y.x);
     float normal_align = dot(combined_normal, combined_detail_normal);
     combined_normal = triplanar_normal_intensity * (combined_detail_normal - normal_align * combined_normal) + base_normal;
@@ -204,7 +204,7 @@ void main() {
     albedo = details.x * (ground_color - albedo) + albedo;
     float roughness = details.x * (ground_nar_sample.w - detail_roughness) + detail_roughness;
     ao = details.x * (base_ao * ground_nar_sample.z - ao) + ao;
-    
+
     vec3 ground_normal = vec3((ground_nar_sample.xy * 2.0 - 1.0) * vec2(-1.0, 1.0), 0.0);
     vec2 temp = ground_normal.xy * ground_normal.xy;
     ground_normal.z = inversesqrt(max(max(temp.x, temp.y) / 16384.0, 1.0 - ground_normal.x * ground_normal.x - ground_normal.y * ground_normal.y));
@@ -222,7 +222,7 @@ void main() {
     albedo = details.y * (vista_detail_color - albedo) + albedo;
     roughness = details.y * (vista_detail_nar_sample.w - roughness) + roughness;
     ao = details.y * (base_ao * vista_detail_nar_sample.z - ao) + ao;
-    
+
     vec3 vista_detail_normal = vec3((vista_detail_nar_sample.xy * 2.0 - 1.0) * vec2(-1.0, 1.0), 0.0);
     temp = vista_detail_normal.xy * vista_detail_normal.xy;
     vista_detail_normal.z = inversesqrt(max(max(temp.x, temp.y) / 16384.0, 1.0 - vista_detail_normal.x * vista_detail_normal.x - vista_detail_normal.y * vista_detail_normal.y));
@@ -238,7 +238,7 @@ void main() {
 
     vec3 tangentCombinedNormal = dbg_fragITBN * combined_normal;
 
-    vec3 emissive_color = emissive_intensity * texture(emissive_texture, fragUV0).xyz;
+    vec3 emissive_color = texture(emissive_texture, fragUV0).xyz;
 
     switch (debug) {
     case 1:
@@ -290,7 +290,6 @@ void main() {
         fragColor = vec4(vec3(result), 1.0);
         break;
     default:
-        fragColor = calculateLighting(vec4(sqrt(albedo), 1.0), roughness, metallic, 0.0, ao, tangentCombinedNormal, 1.0, 1.0);
-        fragColor += vec4(emissive_color, 0.0);
+        fragColor = calculateLighting(vec4(sqrt(albedo), 1.0), roughness, metallic, 0.0, ao, tangentCombinedNormal, emissive_color, emissive_intensity, 1.0, 1.0);
     }
 }
