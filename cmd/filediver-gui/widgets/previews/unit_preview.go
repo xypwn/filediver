@@ -2961,6 +2961,31 @@ func (pv *UnitPreviewState) Draw(previewId string) {
 				dl.AddLineArgs(origin, y, imgui.ColorConvertFloat4ToU32(green), 1.5)
 			}
 
+			{
+				var text string = ""
+				switch pv.rootHash.Name {
+				case stingray.Sum("content/art_shared/skydome/planets/asteroid_moon"),
+					stingray.Sum("content/art_shared/skydome/planets/isosphere_moon"),
+					stingray.Sum("content/art_shared/skydome/planets/isosphere_planet"):
+					text = "To export a textured planet, select a procedural_planet\nmaterial and export it as a blend file"
+				case stingray.Sum("content/art_shared/skydome/planets/planet_disc"):
+					text = "To export a textured ring, select a ring\nmaterial and export it as a blend file"
+				}
+				if text != "" {
+					textSize := imgui.CalcTextSize(text)
+					textPos := pos.Add(imgui.NewVec2(10.0, 10.0)).Add(imutils.SVec2(0.0, 36.0))
+					dl.AddRectFilled(
+						textPos.Add(imutils.SVec2(-4, 0)),
+						textPos.Add(textSize).Add(imutils.SVec2(4, 0)),
+						imgui.ColorU32Vec4(imgui.NewVec4(0, 0, 0, 0.5)),
+					)
+					dl.AddTextVec2(
+						textPos,
+						imgui.ColorU32Col(imgui.ColText),
+						text,
+					)
+				}
+			}
 			// Show hovered vertex info
 			if pv.visualizeNormals {
 				igRelMousePos := imgui.MousePos().Sub(pos)
