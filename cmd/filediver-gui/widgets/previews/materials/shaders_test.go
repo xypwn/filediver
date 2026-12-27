@@ -114,6 +114,32 @@ func TestBuilding(t *testing.T) {
 	}
 }
 
+func TestBCMNAR(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, bcmNARShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create base color metal/normal ao rough sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate base color metal/normal ao rough %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestBCMNAROpacityEmissive(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, bcmNAROpacityEmissiveShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create base color metal/normal ao rough/opacity/emissive sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate base color metal/normal ao rough/opacity/emissive %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
 func TestBugs(t *testing.T) {
 	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, bugsShaderSources...)
 	if err != nil {

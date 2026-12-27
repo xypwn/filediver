@@ -731,6 +731,28 @@ func (ml *MaterialManager) LoadMaterial(id stingray.FileID, name string, shown b
 		return toReturn
 	}
 
+	if isBCMNARMaterial(mat) {
+		toReturn, ok := existing.(*BCMNARMaterial)
+		if existing == nil || !ok {
+			toReturn = NewBCMNARMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateBCMNARMaterial(toReturn, mat)
+		return toReturn
+	}
+
+	if isBCMNAROpacityEmissiveMaterial(mat) {
+		toReturn, ok := existing.(*BCMNAROpacityEmissiveMaterial)
+		if existing == nil || !ok {
+			toReturn = NewBCMNAROpacityEmissiveMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateBCMNAROpacityEmissiveMaterial(toReturn, mat)
+		return toReturn
+	}
+
 	if isBugsMaterial(mat) {
 		toReturn, ok := existing.(*BugsMaterial)
 		if existing == nil || !ok {
