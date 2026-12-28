@@ -709,6 +709,10 @@ func (ml *MaterialManager) LoadMaterial(id stingray.FileID, name string, shown b
 		}
 	}()
 
+	if mat.BaseMaterial.Value == 0 {
+		mat.BaseMaterial = id.Name
+	}
+
 	if isLutMaterial(mat) {
 		toReturn, ok := existing.(*LutMaterial)
 		if existing == nil || !ok {
@@ -871,6 +875,28 @@ func (ml *MaterialManager) LoadMaterial(id stingray.FileID, name string, shown b
 		}
 
 		ml.updateEmissiveMaterial(toReturn, mat)
+		return toReturn
+	}
+
+	if isEmissiveMaskedMaterial(mat) {
+		toReturn, ok := existing.(*EmissiveMaskedMaterial)
+		if existing == nil || !ok {
+			toReturn = NewEmissiveMaskedMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateEmissiveMaskedMaterial(toReturn, mat)
+		return toReturn
+	}
+
+	if isBotEmissiveMaterial(mat) {
+		toReturn, ok := existing.(*BotEmissiveMaterial)
+		if existing == nil || !ok {
+			toReturn = NewBotEmissiveMaterial(id, name, shown)
+			err = toReturn.Generate()
+		}
+
+		ml.updateBotEmissiveMaterial(toReturn, mat)
 		return toReturn
 	}
 

@@ -244,6 +244,32 @@ func TestEmissive(t *testing.T) {
 	}
 }
 
+func TestEmissiveMasked(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, emissiveMaskedShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create emissive masked sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate emissive masked %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestBotEmissive(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, botEmissiveShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create bot emissive sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate bot emissive %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
 func TestFallback(t *testing.T) {
 	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, fallbackShaderSources...)
 	if err != nil {
