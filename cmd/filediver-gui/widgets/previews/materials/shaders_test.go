@@ -114,6 +114,32 @@ func TestBuilding(t *testing.T) {
 	}
 }
 
+func TestBCMNAR(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, bcmNARShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create base color metal/normal ao rough sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate base color metal/normal ao rough %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestBCMNAROpacityEmissive(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, bcmNAROpacityEmissiveShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create base color metal/normal ao rough/opacity/emissive sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate base color metal/normal ao rough/opacity/emissive %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
 func TestBugs(t *testing.T) {
 	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, bugsShaderSources...)
 	if err != nil {
@@ -214,6 +240,32 @@ func TestEmissive(t *testing.T) {
 		err := shader.validate()
 		if err != nil {
 			t.Errorf("Failed to validate emissive %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestEmissiveMasked(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, emissiveMaskedShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create emissive masked sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate emissive masked %v shader: %v", shader.stage, err)
+		}
+	}
+}
+
+func TestBotEmissive(t *testing.T) {
+	shaders, err := CreateProgramFromSources(unitPreviewShaderCode, botEmissiveShaderSources...)
+	if err != nil {
+		t.Errorf("Failed to create bot emissive sources: %v", err)
+	}
+	for _, shader := range shaders {
+		err := shader.validate()
+		if err != nil {
+			t.Errorf("Failed to validate bot emissive %v shader: %v", shader.stage, err)
 		}
 	}
 }

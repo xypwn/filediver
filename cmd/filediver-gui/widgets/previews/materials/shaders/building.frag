@@ -25,7 +25,7 @@ layout(shared, binding = 0) uniform BuildingSettingsBlock {
     float decal_wear;
     float fd_decals_enabled;
     float fd_decal_only;
-    
+
     float global_detail_tile;
     float global_surface_tile;
     vec3 wear_colour;
@@ -298,10 +298,10 @@ void main() {
         decal_wear_roughness = decal_wear * max(roughness * 2.0 - 1.0, 0.0);
         decal_wear_roughness = clamp(decal_sample.w * temp - decal_wear_roughness, 0.0, 1.0);
         float inv_decal_wear_roughness = 1.0 - decal_wear_roughness;
-        
+
         decal_sample.xyz = decal_sample.xyz * decal_color_tint * decal_wear_roughness;
         base_color.xyz = base_color.xyz * inv_decal_wear_roughness + decal_sample.xyz;
-        
+
         float metallic_blend = decal_metallic_blend * decal_wear_roughness;
         metallic = metallic_blend * (decal_metallic - metallic) + metallic;
 
@@ -334,7 +334,7 @@ void main() {
         fragColor = vec4(mod(getTriplanarUVs() * tile_multiplier, 1.0), 0.0, 1.0);
         break;
     case 6:
-        fragColor = calculateLighting(base_color, roughness, metallic, 0.0, ao, nac_normal, max(saturation + 1.5, 0.0), max(contrast + 1.2, 0.0));
+        fragColor = calculateLighting(base_color, roughness, metallic, 0.0, ao, nac_normal, vec3(0.0), 0.0, max(saturation + 1.5, 0.0), max(contrast + 1.2, 0.0));
         break;
     case 7:
         fragColor = vec4(dbg_fragTBN[2], 1.0);
@@ -364,7 +364,7 @@ void main() {
         fragColor = vec4(vec3(clamp(fragUV0.x, 0.0, 1.0)), 1.0);
         break;
     default:
-        fragColor = calculateLighting(base_color, roughness, metallic, 0.0, ao, normal, max(saturation + 1.5, 0.0), max(contrast + 1.2, 0.0));
+        fragColor = calculateLighting(base_color, roughness, metallic, 0.0, ao, normal, vec3(0.0), 0.0, max(saturation + 1.5, 0.0), max(contrast + 1.2, 0.0));
         break;
     }
 }

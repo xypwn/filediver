@@ -23,6 +23,7 @@ var squidFleshShaderSources = []string{
 }
 
 var squidFleshMaterials = []stingray.Hash{
+	stingray.Sum("content/fac_cyborgs/cha_cyborg_elite/materials/cyborg_elite_body_bullet"),
 	stingray.Sum("content/art_shared/base_shaders/m_illuminate_flesh"),
 	stingray.Sum("content/art_shared/base_shaders/m_illuminate_flesh_double_sided"),
 }

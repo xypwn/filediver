@@ -120,8 +120,7 @@ void main() {
         fragColor = vec4(base_color.xyz, 1.0);
         break;
     default:
-        fragColor = calculateLighting(vec4(sqrt(base_color.xyz), 1.0), roughness, metallic, 0.0, 1.0, normal, 1.0, 1.0);
-        fragColor += vec4(emissive_color * emissive_amount, 1.0);
+        fragColor = calculateLighting(vec4(sqrt(base_color.xyz), 1.0), roughness, metallic, 0.0, 1.0, normal, emissive_color, emissive_amount, 1.0, 1.0);
     }
 
 }

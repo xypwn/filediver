@@ -98,7 +98,7 @@ void main() {
 
     float detail_curvature = mix(det_normals_1.z * detail_curv_intensity_1, det_normals_2.z * detail_curv_intensity_2, details_weight);
     float detail_clearcoat = mix(det_normals_1.z * detail_roughness_clearcoat_intensity_1, det_normals_2.z * detail_roughness_clearcoat_intensity_2, details_weight);
-    
+
     float inv_detail_curvature = 1.5 - (detail_curvature * 0.5 + 0.5);
     detail_curvature = clamp(detail_curvature * 0.5 + 1.0, 0.0, 1.0);
 
@@ -177,7 +177,7 @@ void main() {
         fragColor = vec4(vec3(micro_ao_spec), 1.0);
         break;
     default:
-        fragColor = calculateLighting(vec4(base_color.xyz, 1.0), roughness, 0.0, micro_ao_spec * 0.1, ao, output_normal, 1.0, 1.0);
+        fragColor = calculateLighting(vec4(base_color.xyz, 1.0), roughness, 0.0, micro_ao_spec * 0.1, ao, output_normal, vec3(0.0), 0.0, 1.0, 1.0);
         fragColor.xyz += temp_emissive;
     }
 }

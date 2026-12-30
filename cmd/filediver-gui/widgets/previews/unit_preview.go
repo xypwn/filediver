@@ -223,6 +223,7 @@ type UnitPreviewState struct {
 	bakeColor        uint32
 	bakeNormal       uint32
 	bakeORM          uint32
+	bakeEmissive     uint32
 	bakeFBO          uint32
 	bakeRBO          uint32
 	bakeIdx          int
@@ -318,6 +319,7 @@ func NewUnitPreview(
 	gl.GenTextures(1, &pv.bakeColor)
 	gl.GenTextures(1, &pv.bakeNormal)
 	gl.GenTextures(1, &pv.bakeORM)
+	gl.GenTextures(1, &pv.bakeEmissive)
 	pv.outDir = *outDir
 	pv.currentExportDir = outDir
 	pv.bakeResolution = 10
@@ -335,6 +337,7 @@ func (pv *UnitPreviewState) Delete() {
 	gl.DeleteTextures(1, &pv.bakeColor)
 	gl.DeleteTextures(1, &pv.bakeNormal)
 	gl.DeleteTextures(1, &pv.bakeORM)
+	gl.DeleteTextures(1, &pv.bakeEmissive)
 	gl.DeleteFramebuffers(1, &pv.bakeFBO)
 	gl.DeleteRenderbuffers(1, &pv.bakeRBO)
 
@@ -3702,6 +3705,7 @@ var bakeAttachments = []uint32{
 	gl.COLOR_ATTACHMENT0,
 	gl.COLOR_ATTACHMENT1,
 	gl.COLOR_ATTACHMENT2,
+	gl.COLOR_ATTACHMENT3,
 }
 
 func (pv *UnitPreviewState) StartBake() {
@@ -3736,7 +3740,7 @@ func (pv *UnitPreviewState) Bake() error {
 	gl.RenderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, resolution, resolution)
 	gl.FramebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, pv.bakeRBO)
 
-	gl.DrawBuffers(3, &bakeAttachments[0])
+	gl.DrawBuffers(4, &bakeAttachments[0])
 	gl.ClearColor(0.0, 0.0, 0.0, 0.0)
 	gl.Disable(gl.DEPTH_TEST)
 	if pv.bakeFlipFaces {
@@ -3762,6 +3766,12 @@ func (pv *UnitPreviewState) Bake() error {
 	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
 	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
 	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, pv.bakeORM, 0)
+
+	gl.BindTexture(gl.TEXTURE_2D, pv.bakeEmissive)
+	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, resolution, resolution, 0, gl.RGBA, gl.UNSIGNED_BYTE, nil)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT3, gl.TEXTURE_2D, pv.bakeEmissive, 0)
 
 	if gl.CheckFramebufferStatus(gl.FRAMEBUFFER) != gl.FRAMEBUFFER_COMPLETE {
 		return fmt.Errorf("baking object %v: framebuffer is incomplete", pv.bakeIdx)
@@ -3796,25 +3806,29 @@ func (pv *UnitPreviewState) Bake() error {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 	gl.Viewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3])
 
-	statusf := func(s string, a ...any) {}
-	warnf := func(s string, a ...any) {}
+	statusf := func(s string, a ...any) {
+		fmt.Printf(s, a...)
+	}
+	warnf := func(s string, a ...any) {
+		fmt.Printf("WARN: "+s, a...)
+	}
 	done := func() {
 		pv.bakeMutex.Lock()
 		pv.bakeJobs -= 1
 		pv.bakeMutex.Unlock()
 	}
-	imgColor, imgNormal, imgORM := pv.CopyBakes(statusf, warnf)
+	imgColor, imgNormal, imgORM, imgEmissive := pv.CopyBakes(statusf, warnf)
 	pv.bakeMutex.Lock()
 	pv.bakeJobs += 1
 	pv.bakeMutex.Unlock()
-	go saveBakes(imgColor, imgNormal, imgORM, pv.outDir, pv.bakedObjects[pv.bakeIdx].mesh, uint(pv.bakedObjects[pv.bakeIdx].group), statusf, warnf, done)
+	go saveBakes(imgColor, imgNormal, imgORM, imgEmissive, pv.outDir, pv.bakedObjects[pv.bakeIdx].mesh, uint(pv.bakedObjects[pv.bakeIdx].group), statusf, warnf, done)
 
 	pv.bakeIdx += 1
 
 	return nil
 }
 
-func (pv *UnitPreviewState) CopyBakes(statusf, warnf func(string, ...any)) (imgColor, imgNormal, imgORM *image.NRGBA) {
+func (pv *UnitPreviewState) CopyBakes(statusf, warnf func(string, ...any)) (imgColor, imgNormal, imgORM, imgEmissive *image.NRGBA) {
 	gl.BindFramebuffer(gl.READ_FRAMEBUFFER, pv.bakeFBO)
 
 	obj := pv.bakedObjects[pv.bakeIdx]
@@ -3828,6 +3842,7 @@ func (pv *UnitPreviewState) CopyBakes(statusf, warnf func(string, ...any)) (imgC
 	imgColor = image.NewNRGBA(image.Rect(0, 0, int(resolution), int(resolution)))
 	imgNormal = image.NewNRGBA(image.Rect(0, 0, int(resolution), int(resolution)))
 	imgORM = image.NewNRGBA(image.Rect(0, 0, int(resolution), int(resolution)))
+	imgEmissive = image.NewNRGBA(image.Rect(0, 0, int(resolution), int(resolution)))
 
 	statusf("Output dir %v\n", pv.outDir)
 	gl.BindTexture(gl.TEXTURE_2D, pv.bakeColor)
@@ -3844,6 +3859,11 @@ func (pv *UnitPreviewState) CopyBakes(statusf, warnf func(string, ...any)) (imgC
 	gl.FramebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pv.bakeORM, 0)
 
 	gl.ReadPixels(0, 0, resolution, resolution, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(imgORM.Pix))
+
+	gl.BindTexture(gl.TEXTURE_2D, pv.bakeEmissive)
+	gl.FramebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pv.bakeEmissive, 0)
+
+	gl.ReadPixels(0, 0, resolution, resolution, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(imgEmissive.Pix))
 
 	statusf("Bake %v copied\n", pv.bakeIdx)
 	return
@@ -3868,7 +3888,7 @@ func createBakeFile(path string, buf bytes.Buffer, statusf, warnf func(string, .
 	}
 }
 
-func saveBakes(imgColor, imgNormal, imgORM *image.NRGBA, dir, mesh string, group uint, statusf, warnf func(string, ...any), done func()) {
+func saveBakes(imgColor, imgNormal, imgORM, imgEmissive *image.NRGBA, dir, mesh string, group uint, statusf, warnf func(string, ...any), done func()) {
 	var buf bytes.Buffer
 	err := png.Encode(&buf, imgColor)
 	if err != nil {
@@ -3897,6 +3917,16 @@ func saveBakes(imgColor, imgNormal, imgORM *image.NRGBA, dir, mesh string, group
 	}
 
 	path = filepath.Join(dir, fmt.Sprintf("%v_group%v_orm.png", mesh, group))
+	createBakeFile(path, buf, statusf, warnf)
+	buf.Reset()
+
+	err = png.Encode(&buf, imgEmissive)
+	if err != nil {
+		warnf("Encoding emissive png: %v\n", err)
+		return
+	}
+
+	path = filepath.Join(dir, fmt.Sprintf("%v_group%v_emissive.png", mesh, group))
 	createBakeFile(path, buf, statusf, warnf)
 
 	done()

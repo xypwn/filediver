@@ -101,6 +101,7 @@ void main() {
     vec4 specular_detail_controls = texelFetch(material_lut, ivec2(8, material_lut_row), 0);
     vec4 lut_10 = texelFetch(material_lut, ivec2(10, material_lut_row), 0);
     vec4 lut_11 = texelFetch(material_lut, ivec2(11, material_lut_row), 0);
+    vec4 lut_13 = texelFetch(material_lut, ivec2(13, material_lut_row), 0);
     float roughness = lut_10.x;
     vec4 camo_controls = texelFetch(material_lut, ivec2(21, material_lut_row), 0);
     vec4 detail_tiling = texelFetch(material_lut, ivec2(22, material_lut_row), 0);
@@ -369,6 +370,8 @@ void main() {
     temp.z = notVerySmall.z ? srgb_temp.z : lut_2.z;
     lut_2.xyz = temp;
 
+    vec3 emissive_color = lut_2.xyz * (1.0 - roughness) * lut_13.x * 1000.0;
+
     // r17.z - 0.5
     float dirt_ao = 0.5;
     dirt_ao = clamp(dirt_ao * 2, 0.0, 1.0);
@@ -397,5 +400,5 @@ void main() {
     normal_modified = normalize(normal_modified);
 
     // perform basic lighting calcs
-    fragColor = calculateLighting(vec4(base_color.xyz, 1.0), roughness, detail_metallic, 0.0, base_data_sample.z, normal_modified, 1.2, 1.0);
+    fragColor = calculateLighting(vec4(base_color.xyz, 1.0), roughness, detail_metallic, 0.0, base_data_sample.z, normal_modified, emissive_color, length(emissive_color), 1.2, 1.0);
 }
