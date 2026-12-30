@@ -10,6 +10,8 @@ import (
 	"github.com/xypwn/filediver/stingray"
 )
 
+var unitsToEntities map[stingray.Hash][]stingray.Hash
+
 type HashLookup func(stingray.Hash) string
 type ThinHashLookup func(stingray.ThinHash) string
 type StringsLookup func(uint32) string
@@ -186,7 +188,7 @@ func getComponentDataForHash(componentType DLHash, resource stingray.Hash) ([]by
 	}
 }
 
-func parseComponent(componentType DLHash, data []byte) (Component, error) {
+func parseComponent(componentType DLHash, data []byte, entityName stingray.Hash) (Component, error) {
 	switch componentType {
 	case Sum("AbilityComponentData"):
 		var toReturn AbilityComponent
@@ -409,6 +411,19 @@ func parseComponent(componentType DLHash, data []byte) (Component, error) {
 		if _, err := binary.Decode(data, binary.LittleEndian, &toReturn); err != nil {
 			return nil, err
 		}
+		if toReturn.UnitPath.Value == 0x0 {
+			return toReturn, nil
+		}
+		if unitsToEntities == nil {
+			unitsToEntities = make(map[stingray.Hash][]stingray.Hash)
+		}
+		var entities []stingray.Hash
+		var contains bool
+		if entities, contains = unitsToEntities[toReturn.UnitPath]; !contains {
+			entities = make([]stingray.Hash, 0)
+		}
+		entities = append(entities, entityName)
+		unitsToEntities[toReturn.UnitPath] = entities
 		return toReturn, nil
 	case Sum("UnitCustomizationComponentData"):
 		var toReturn UnitCustomizationComponent
@@ -672,7 +687,7 @@ func ParseEntityComponentSettings() (map[stingray.Hash]Entity, error) {
 					componentData = modifiedComponentData
 				}
 			}
-			component, err := parseComponent(componentType, componentData)
+			component, err := parseComponent(componentType, componentData, entityDef.Resource)
 			if err != nil {
 				components[componentType] = ErrorComponent{e: err}
 				continue

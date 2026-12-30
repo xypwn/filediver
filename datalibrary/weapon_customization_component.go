@@ -420,7 +420,12 @@ func GetWeaponCustomizationComponentDataForHash(hash stingray.Hash) ([]byte, err
 	return componentData, err
 }
 
+var weaponCustomizationComponents map[stingray.Hash]WeaponCustomizationComponent
+
 func ParseWeaponCustomizationComponents(getResource GetResourceFunc, stringmap map[uint32]string) (map[stingray.Hash]WeaponCustomizationComponent, error) {
+	if weaponCustomizationComponents != nil {
+		return weaponCustomizationComponents, nil
+	}
 	weaponCustomizationHash := Sum("WeaponCustomizationComponentData")
 	typelib, err := ParseTypeLib(nil)
 	if err != nil {
@@ -534,5 +539,6 @@ func ParseWeaponCustomizationComponents(getResource GetResourceFunc, stringmap m
 		result[entry.Resource] = modifiedComponent
 	}
 
+	weaponCustomizationComponents = result
 	return result, nil
 }

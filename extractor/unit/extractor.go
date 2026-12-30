@@ -245,35 +245,21 @@ func AddMaterialVariant(ctx *extractor.Context, mat *material.Material, doc *glt
 	return gltf.Index(skinMatIdx), nil
 }
 
-// Most weapons share a name with their entity (what actually has the customization component)
-// but a few do not, so we need to patch those up to get 100% weapon skin export
-// Theoretically we should just be exporting based on entity name rather than unit name, but
-// thats a gigantic can of worms I don't want to get into right now
-func getWeaponEntityHashFromUnitHash(weaponUnit stingray.Hash) stingray.Hash {
-	switch weaponUnit {
-	case stingray.Sum("content/fac_helldivers/equipment/primary_weapons/assault_rifle_penetrator/assault_rifle_penetrator"):
-		weaponUnit = stingray.Hash{Value: 0x43cb1033961a2276}
-	case stingray.Sum("content/fac_helldivers/equipment/primary_weapons/marksman_rifle_vigilance_counter_sniper/marksman_rifle_vigilance_counter_sniper"):
-		weaponUnit = stingray.Hash{Value: 0x4c786785c79d44e7}
-	case stingray.Sum("content/fac_helldivers/equipment/primary_weapons/assault_shotgun_sprayandpray/assault_shotgun_sprayandpray"):
-		weaponUnit = stingray.Hash{Value: 0x5ebaea70c0d060b9}
-	case stingray.Sum("content/fac_helldivers/equipment/primary_weapons/jet_rifle_phoenix/jet_rifle_phoenix"):
-		weaponUnit = stingray.Hash{Value: 0xb6aff2195568767f}
-	case stingray.Sum("content/fac_helldivers/equipment/primary_weapons/assault_rifle_explosive/assault_rifle_explosive"):
-		weaponUnit = stingray.Hash{Value: 0xcf5f176e0e322be1}
-	case stingray.Sum("content/fac_helldivers/equipment/primary_weapons/plasma_rifle_charge/plasma_rifle_charge"):
-		weaponUnit = stingray.Hash{Value: 0xfb3a19078694708a}
-	}
-	return weaponUnit
-}
-
 func AddMaterials(ctx *extractor.Context, doc *gltf.Document, imgOpts *extr_material.ImageOptions, unitInfo *unit.Info, metadata *datalib.UnitData) ([]geometry.MaterialVariantMap, error) {
 	cfg := ctx.Config()
 	materialVariants := make([]geometry.MaterialVariantMap, 0)
 	namesToVariantIdx := make(map[string]uint32)
 
 	// Check if this is a weapon with weapon customization component or an attachment in the weapon customization settings
-	weaponHash := getWeaponEntityHashFromUnitHash(ctx.FileID().Name)
+	weaponEntities := datalib.UnitsToEntities(ctx.FileID().Name)
+	weaponIdx := slices.Index(weaponEntities, ctx.FileID().Name)
+	weaponHash := weaponEntities[max(0, weaponIdx)]
+	if cfg.Unit.EntityName != "" {
+		newHash, err := stingray.ParseOrSum(cfg.Unit.EntityName)
+		if err == nil {
+			weaponHash = newHash
+		}
+	}
 	weaponCustCmpData, weaponErr := datalib.GetWeaponCustomizationComponentDataForHash(weaponHash)
 
 	attachmentSlot, isAttachment := ctx.AttachmentSlots()[ctx.FileID().Name]
@@ -296,6 +282,9 @@ func AddMaterials(ctx *extractor.Context, doc *gltf.Document, imgOpts *extr_mate
 	// Check if this is a helldiver carried weapon vs vehicle mounted (has EquipmentComponentData)
 	equipmentData, _ := datalib.GetEquipmentComponentDataForHash(weaponHash)
 	isHelldiverWeapon := len(equipmentData) > 0
+	if isHelldiverWeapon && weaponHash != ctx.FileID().Name {
+		ctx.Warnf("Using entity %q to find weapon customization info", ctx.LookupHash(weaponHash))
+	}
 
 	var colorGradingDDS bytes.Buffer
 	if err := extr_entity.WriteColorGradingLut(ctx, &colorGradingDDS); err != nil {

@@ -235,7 +235,12 @@ func GetMaterialSwapComponentDataForHash(hash stingray.Hash) ([]byte, error) {
 	return componentData, err
 }
 
+var materialSwapComponents map[stingray.Hash]MaterialSwapComponent
+
 func ParseMaterialSwapComponents() (map[stingray.Hash]MaterialSwapComponent, error) {
+	if materialSwapComponents != nil {
+		return materialSwapComponents, nil
+	}
 	unitHash := Sum("MaterialSwapComponentData")
 	typelib, err := ParseTypeLib(nil)
 	if err != nil {
@@ -301,5 +306,6 @@ func ParseMaterialSwapComponents() (map[stingray.Hash]MaterialSwapComponent, err
 		result[component.Resource] = data[component.Index]
 	}
 
+	materialSwapComponents = result
 	return result, nil
 }

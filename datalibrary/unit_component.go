@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/xypwn/filediver/datalibrary/enum"
 	"github.com/xypwn/filediver/stingray"
@@ -213,6 +214,20 @@ func ParseUnitComponents() (map[stingray.Hash]UnitComponent, error) {
 	for _, component := range hashmap {
 		if component.Resource.Value == 0x0 {
 			continue
+		}
+		if data[component.Index].UnitPath.Value != 0 {
+			if unitsToEntities == nil {
+				unitsToEntities = make(map[stingray.Hash][]stingray.Hash)
+			}
+			var entities []stingray.Hash
+			var contains bool
+			if entities, contains = unitsToEntities[data[component.Index].UnitPath]; !contains {
+				entities = make([]stingray.Hash, 0)
+			}
+			if !contains || !slices.Contains(entities, component.Resource) {
+				entities = append(entities, component.Resource)
+				unitsToEntities[data[component.Index].UnitPath] = entities
+			}
 		}
 		result[component.Resource] = data[component.Index]
 	}
