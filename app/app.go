@@ -877,7 +877,11 @@ func (a *App) ExtractFile(ctx context.Context, id stingray.FileID, outDir string
 		}
 	}
 
-	outPath := filepath.Join(outDir, name)
+	outName := name
+	if extrCfg.NoExportNameLookup {
+		outName = id.Name.String()
+	}
+	outPath := filepath.Join(outDir, outName)
 	if err := os.MkdirAll(filepath.Dir(outPath), os.ModePerm); err != nil {
 		return nil, err
 	}
