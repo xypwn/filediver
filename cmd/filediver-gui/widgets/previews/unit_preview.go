@@ -316,6 +316,7 @@ func NewUnitPreview(
 	pv.bakeIdx = -1
 	pv.bakeJobsMax = 4
 	pv.bakeJobs = 0
+	pv.bakeFlipFaces = true
 
 	return pv, nil
 }
