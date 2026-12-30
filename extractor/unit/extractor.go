@@ -1061,16 +1061,16 @@ func GetUnitExtrasID(fileId stingray.FileID) string {
 	return fileId.Name.String() + ".unit"
 }
 
-func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gltfDoc *gltf.Document) error {
+func AddMeshNodes(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, doc *gltf.Document) ([]uint32, error) {
 	fMain, err := ctx.Open(ctx.FileID(), stingray.DataMain)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var fGPU io.ReadSeeker
 	if ctx.Exists(ctx.FileID(), stingray.DataGPU) {
 		fGPU, err = ctx.Open(ctx.FileID(), stingray.DataGPU)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -1078,10 +1078,8 @@ func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gl
 
 	unitInfo, err := unit.LoadInfo(fMain)
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	doc := extractor.GetDocument(ctx, gltfDoc)
 
 	// Get metadata
 	var metadata *datalib.UnitData = nil
@@ -1111,7 +1109,7 @@ func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gl
 	if len(armorSets) == 0 {
 		materialIdxs, err = AddMaterials(ctx, doc, imgOpts, unitInfo, metadata)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	} else {
 		for _, armorSet := range armorSets {
@@ -1121,7 +1119,7 @@ func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gl
 				}
 				tmp, err := AddMaterials(ctx, doc, imgOpts, unitInfo, &meta)
 				if err != nil {
-					return err
+					return nil, err
 				}
 				if armorSet.Type == datalib.KitCape {
 					for _, idx := range tmp[0].MaterialHashToIndex {
@@ -1145,7 +1143,7 @@ func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gl
 		if cfg.Model.EnableAnimations {
 			index, err := state_machine.AddStateMachine(ctx, doc, unitInfo)
 			if err != nil {
-				return fmt.Errorf("add state machine: %v", err)
+				return nil, fmt.Errorf("add state machine: %v", err)
 			}
 			if index >= 0 {
 				extras, ok := doc.Nodes[*parent].Extras.(map[string]any)
@@ -1174,7 +1172,7 @@ func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gl
 	if unitInfo.GeometryGroup.Value != 0x0 {
 		err := loadGeometryGroupMeshes(ctx, doc, unitInfo, &meshNodes, materialIdxs, *parent, skin)
 		if err != nil && err != ErrGeometryGroupMissing {
-			return err
+			return nil, err
 		} else if err != nil {
 			for i := range unitInfo.MeshInfos {
 				// Post process data:
@@ -1206,7 +1204,7 @@ func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gl
 
 		err := geometry.LoadGLTF(ctx, fGPU, doc, meshInfos, unitInfo.GroupBones, unitInfo.MeshLayouts, unitInfo, &meshNodes, materialIdxs, *parent, skin)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -1216,8 +1214,19 @@ func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gl
 
 	AddPrefabMetadata(ctx, doc, parent, skin, meshNodes, armorSetName)
 
+	return meshNodes, nil
+}
+
+func ConvertOpts(ctx *extractor.Context, imgOpts *extr_material.ImageOptions, gltfDoc *gltf.Document) error {
+	doc := extractor.GetDocument(ctx, gltfDoc)
+
+	_, err := AddMeshNodes(ctx, imgOpts, doc)
+	if err != nil {
+		return err
+	}
+
 	if gltfDoc == nil {
-		err := extractor.SaveDocument(ctx, doc, "unit", cfg.Model.Format)
+		err := extractor.SaveDocument(ctx, doc, "unit", ctx.Config().Model.Format)
 		if err != nil {
 			return err
 		}
