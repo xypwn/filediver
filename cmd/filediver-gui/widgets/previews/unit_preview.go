@@ -3634,7 +3634,7 @@ func (pv *UnitPreviewState) getAvailableMaterialSwaps(fileId stingray.FileID, ma
 	slots := make(map[string][]int)
 	for idx, slot := range materialSwap.MaterialSlots {
 		if slot.MaterialSlotName.Value == 0 {
-			break
+			continue
 		}
 		var slotIndices []int
 		var contains bool
@@ -3653,6 +3653,10 @@ func (pv *UnitPreviewState) getAvailableMaterialSwaps(fileId stingray.FileID, ma
 				continue
 			}
 			swapSettings := make([]datalib.MaterialSwap, 0)
+			swapSettings = append(swapSettings, datalib.MaterialSwap{
+				Name:     stingray.Sum("base_mesh").Thin(),
+				Material: material.ID().Name,
+			})
 			for _, slotIdx := range slotIndices {
 				for _, swap := range materialSwap.MaterialSlots[slotIdx].SwapSettings {
 					if swap.Name.Value == 0 {
@@ -3674,6 +3678,13 @@ func (pv *UnitPreviewState) getAvailableMaterialSwaps(fileId stingray.FileID, ma
 		swapIdx := slices.IndexFunc(availableOverrides[name], func(swap datalib.MaterialSwap) bool {
 			return slices.Contains(materialSwap.DefaultOverrides[:], swap.Name)
 		})
+		if swapIdx == -1 {
+			swapIdx = slices.IndexFunc(availableOverrides[name], func(swap datalib.MaterialSwap) bool {
+				return slices.ContainsFunc(materialSwap.EnemyTagSwaps[:], func(tagSwap datalib.EnemyTagSwap) bool {
+					return tagSwap.Name == swap.Name
+				})
+			})
+		}
 		pv.currentSwaps[fileId][name] = max(0, swapIdx)
 	}
 	return availableOverrides
